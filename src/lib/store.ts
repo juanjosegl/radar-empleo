@@ -7,7 +7,9 @@ import type { ScoredJob } from './score.ts';
 //   pk = "SNAPSHOT", sk = "latest"        -> ids publicados en la última ejecución (el panel solo muestra esos)
 const TTL_DAYS = 30;
 
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+// Reintentos adaptativos: el SDK frena solo cuando la capacidad aprovisionada se agota (por ejemplo, en la primera carga).
+const client = new DynamoDBClient({ retryMode: 'adaptive', maxAttempts: 10 });
+const db = DynamoDBDocumentClient.from(client, { marshallOptions: { removeUndefinedValues: true } });
 const table = () => process.env.TABLE_NAME!;
 
 export async function getStoredIds(): Promise<Set<string>> {

@@ -62,9 +62,17 @@ Notas para el README y para los posts de LinkedIn.
 - Repositorio único: la plantilla SAM despliega todo junto. Separarlo en varios repos solo duplicaría la configuración de OIDC y obligaría a sincronizar versiones.
 - Diseño de tabla única: `pk = "JOB"` y `sk = id` para cada oferta vista, más un ítem `SNAPSHOT/latest` con los ids publicados en la última ejecución. El panel solo mostrará esos ids, así se cumple la regla de Get on Board de retirar ofertas despublicadas en 24 h sin reescribir cientos de ítems en cada ejecución.
 - Solo se escriben las ofertas nuevas. Reescribir las 475 cada 2 horas gastaría 475 WCU por ejecución; guardar solo las nuevas deja el uso en unas pocas decenas.
-- Capacidad aprovisionada de 10 RCU y 10 WCU: dentro de las 25 + 25 gratis y con margen para la ráfaga de la primera ejecución (la capacidad de ráfaga acumula hasta 300 segundos sin usar).
+- Capacidad aprovisionada de 10 RCU y 15 WCU: dentro de las 25 + 25 gratis. La capacidad de ráfaga acumula hasta 300 segundos sin usar y cubre los picos de cada ejecución.
 - Se avisa por Telegram antes de guardar: si Telegram falla, la ejecución termina con error y las ofertas siguen contando como nuevas la próxima vez. Es mejor un aviso repetido que uno perdido.
 - Máximo 10 ofertas por aviso, agrupadas en un solo mensaje: la primera ejecución encontró 35.
 - Sin reintentos automáticos (ni en el Scheduler ni en Lambda): la siguiente ejecución llega en 2 horas.
 - AWS SDK v3 excluido del paquete porque ya viene en el runtime de Lambda: el collector empaquetado con esbuild pesa 9,4 KB.
 - Token de Telegram en SSM como SecureString estándar (gratis, cifrado con la llave administrada de AWS). Se lee una vez por arranque en frío y nunca se escribe en los logs.
+
+### Primer despliegue
+- La consola nueva no tiene selector de región: la región se ve en la URL (`us-east-2`) o en los detalles del proyecto en settings.aws.com.
+- Acceso a la CLI con `aws login`: asume el rol `AccountFullAccessRole` del proyecto con credenciales temporales. No se creó ninguna clave de acceso.
+- `sam deploy` crea 6 recursos en menos de 2 minutos.
+- La primera invocación falló con `ProvisionedThroughputExceededException`. Una tabla recién creada no tiene capacidad de ráfaga acumulada, y el ítem snapshot (unos 28 KB, o sea 28 WCU en una sola escritura) superaba las 10 WCU. Solución: reintentos adaptativos del SDK (`retryMode: 'adaptive'`), que frenan del lado del cliente, y 15 WCU. Como el aviso va antes de guardar, el mensaje de Telegram ya había salido.
+- Segunda invocación: 474 ofertas revisadas en 6,4 segundos, 144 MB de memoria usados de 256 MB.
+- Leer los ids guardados consume 31,5 RCU por ejecución (474 ítems, unos 250 KB).

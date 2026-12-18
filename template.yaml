@@ -18,7 +18,7 @@ Resources:
       BillingMode: PROVISIONED
       ProvisionedThroughput:
         ReadCapacityUnits: 10
-        WriteCapacityUnits: 10
+        WriteCapacityUnits: 15
       AttributeDefinitions:
         - AttributeName: pk
           AttributeType: S
