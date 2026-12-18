@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Radar de empleo - busca ofertas de empleo, las puntua contra un perfil y avisa por Telegram.
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 120
+
+Resources:
+  JobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: radar-empleo-jobs
+      # El Always Free cubre 25 RCU y 25 WCU aprovisionadas en total; on-demand cobra cada solicitud.
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 10
+        WriteCapacityUnits: 10
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  CollectorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/radar-empleo-collector
+      RetentionInDays: 7
+
+  CollectorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-empleo-collector
+      Description: Consulta Get on Board, puntua las ofertas nuevas y avisa por Telegram.
+      CodeUri: .
+      Handler: index.handler
+      LoggingConfig:
+        LogGroup: !Ref CollectorLogGroup
+      # El Scheduler vuelve a ejecutarla en 2 horas: reintentar solo duplicaria avisos.
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref JobsTable
+          TELEGRAM_TOKEN_PARAM: /radar-empleo/telegram-token
+          TELEGRAM_CHAT_ID_PARAM: /radar-empleo/telegram-chat-id
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JobsTable
+        - SSMParameterReadPolicy:
+            ParameterName: radar-empleo/*
+      Events:
+        Every2Hours:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(2 hours)
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2024
+        EntryPoints:
+          - src/functions/collector/index.ts
+        OutExtension:
+          - .js=.mjs
+        External:
+          - '@aws-sdk/*'
+
+Outputs:
+  JobsTableName:
+    Value: !Ref JobsTable
+  CollectorFunctionName:
+    Value: !Ref CollectorFunction

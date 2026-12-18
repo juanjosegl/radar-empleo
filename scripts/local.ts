@@ -1,7 +1,7 @@
 // Ejecuta la recolección y la puntuación en local, sin AWS: npm run local
-import { fetchJobs } from '../src/getonbrd.ts';
-import { dedupeById, normalize } from '../src/normalize.ts';
-import { NOTIFY_THRESHOLD, scoreJob } from '../src/score.ts';
+import { fetchJobs } from '../src/lib/getonbrd.ts';
+import { dedupeById, normalize } from '../src/lib/normalize.ts';
+import { NOTIFY_THRESHOLD, scoreJob } from '../src/lib/score.ts';
 
 const started = Date.now();
 const raw = await fetchJobs();

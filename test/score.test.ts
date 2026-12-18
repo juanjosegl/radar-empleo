@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Job } from '../src/normalize.ts';
-import { NOTIFY_THRESHOLD, scoreJob } from '../src/score.ts';
+import type { Job } from '../src/lib/normalize.ts';
+import { NOTIFY_THRESHOLD, scoreJob } from '../src/lib/score.ts';
 
 const makeJob = (overrides: Partial<Job> = {}): Job => ({
   id: 'oferta',

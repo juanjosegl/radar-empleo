@@ -46,6 +46,25 @@ Notas para el README y para los posts de LinkedIn.
 - Expresiones regulares con límites de palabra Unicode: `\b` de JavaScript no reconoce tildes, y había que evitar que "Java" coincidiera con "JavaScript" o "IA" con "historia".
 - Puntaje de 0 a 100: stack (hasta 50), título (10), idioma (+15 español, -15 inglés), modalidad (+20 remota, -30 presencial fuera de Colombia) y -25 si pide inglés B2 o superior. Umbral de aviso: 60.
 
-### Cifras de la primera ejecución real
+### Cifras de la primera ejecución local
 - 475 ofertas recibidas en 4,4 segundos, 35 con puntaje de 60 o más (7 %).
 - 12 pruebas automáticas.
+
+## Hito 2 - Despliegue con DynamoDB, Scheduler y Telegram (2026-12-18)
+
+### La cuenta de AWS en 2026
+- El registro nuevo de AWS ya no entrega una cuenta suelta: crea una organización administrada por AWS con IAM Identity Center ya configurado, y cada "proyecto" es una cuenta miembro. El Free plan se mantiene (183 días y 100 USD de crédito al crearla).
+- El primer intento de registro quedó a medias porque el banco no autorizó el cobro temporal de verificación de la tarjeta (compra internacional). Pasa mucho en Colombia.
+- No hay que pulsar "Activate advanced features": eso saca la cuenta del Free plan.
+- Región del proyecto: us-east-2 (Ohio).
+
+### Decisiones
+- Repositorio único: la plantilla SAM despliega todo junto. Separarlo en varios repos solo duplicaría la configuración de OIDC y obligaría a sincronizar versiones.
+- Diseño de tabla única: `pk = "JOB"` y `sk = id` para cada oferta vista, más un ítem `SNAPSHOT/latest` con los ids publicados en la última ejecución. El panel solo mostrará esos ids, así se cumple la regla de Get on Board de retirar ofertas despublicadas en 24 h sin reescribir cientos de ítems en cada ejecución.
+- Solo se escriben las ofertas nuevas. Reescribir las 475 cada 2 horas gastaría 475 WCU por ejecución; guardar solo las nuevas deja el uso en unas pocas decenas.
+- Capacidad aprovisionada de 10 RCU y 10 WCU: dentro de las 25 + 25 gratis y con margen para la ráfaga de la primera ejecución (la capacidad de ráfaga acumula hasta 300 segundos sin usar).
+- Se avisa por Telegram antes de guardar: si Telegram falla, la ejecución termina con error y las ofertas siguen contando como nuevas la próxima vez. Es mejor un aviso repetido que uno perdido.
+- Máximo 10 ofertas por aviso, agrupadas en un solo mensaje: la primera ejecución encontró 35.
+- Sin reintentos automáticos (ni en el Scheduler ni en Lambda): la siguiente ejecución llega en 2 horas.
+- AWS SDK v3 excluido del paquete porque ya viene en el runtime de Lambda: el collector empaquetado con esbuild pesa 9,4 KB.
+- Token de Telegram en SSM como SecureString estándar (gratis, cifrado con la llave administrada de AWS). Se lee una vez por arranque en frío y nunca se escribe en los logs.

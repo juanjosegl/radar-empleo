@@ -35,6 +35,7 @@ const ADVANCED_ENGLISH = [
 const MENTIONS_COLOMBIA_OR_LATAM = word('colombia|latam|latinoam[eé]rica|am[eé]rica latina');
 
 export type Score = { score: number; reasons: string[] };
+export type ScoredJob = Job & Score;
 
 export function scoreJob(job: Job): Score {
   const reasons: string[] = [];

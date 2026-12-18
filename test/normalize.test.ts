@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeById, normalize, stripHtml, type RawJob } from '../src/normalize.ts';
+import { dedupeById, normalize, stripHtml, type RawJob } from '../src/lib/normalize.ts';
 
 // Oferta sintética con la misma forma que devuelve la API de Get on Board.
 const raw: RawJob = {
