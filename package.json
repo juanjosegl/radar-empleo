@@ -12,7 +12,9 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "local": "node scripts/local.ts"
+    "local": "node scripts/local.ts",
+    "build": "sam build",
+    "deploy": "sam build && sam deploy"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1193.0",
