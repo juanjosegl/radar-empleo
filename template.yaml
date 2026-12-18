@@ -2,6 +2,17 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Radar de empleo - busca ofertas de empleo, las puntua contra un perfil y avisa por Telegram.
 
+Parameters:
+  PanelOrigin:
+    Type: String
+    Default: https://juanjosegl.github.io
+  PanelUrl:
+    Type: String
+    Default: https://juanjosegl.github.io/radar-empleo/
+  LocalPanelUrl:
+    Type: String
+    Default: http://localhost:5500/
+
 Globals:
   Function:
     Runtime: nodejs24.x
@@ -33,6 +44,8 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
+  # --- Collector: cada 2 horas consulta Get on Board, puntua y avisa ---
+
   CollectorLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -54,6 +67,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref JobsTable
+          PANEL_URL: !Ref PanelUrl
           TELEGRAM_TOKEN_PARAM: /radar-empleo/telegram-token
           TELEGRAM_CHAT_ID_PARAM: /radar-empleo/telegram-chat-id
       Policies:
@@ -80,7 +94,141 @@ Resources:
         External:
           - '@aws-sdk/*'
 
+  # --- Inicio de sesion del panel: solo el dueno puede editar el perfil ---
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: radar-empleo
+      # Lite: 10.000 usuarios activos al mes gratis, sin vencimiento.
+      UserPoolTier: LITE
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub radar-empleo-${AWS::AccountId}
+      UserPoolId: !Ref UserPool
+      ManagedLoginVersion: 1
+
+  PanelClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: panel
+      UserPoolId: !Ref UserPool
+      # Cliente publico de una pagina estatica: sin secreto, con codigo de autorizacion y PKCE.
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Ref PanelUrl, !Ref LocalPanelUrl]
+      LogoutURLs: [!Ref PanelUrl, !Ref LocalPanelUrl]
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
+  # --- API del panel ---
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # Limite bajo a proposito: es una API publica y cada lectura consume capacidad de DynamoDB.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref PanelOrigin
+          - http://localhost:5500
+        AllowMethods: [GET, PUT]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 3600
+      Auth:
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience:
+                - !Ref PanelClient
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/radar-empleo-api
+      RetentionInDays: 7
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-empleo-api
+      Description: GET /jobs, GET /settings y PUT /settings para el panel.
+      CodeUri: .
+      Handler: index.handler
+      Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref JobsTable
+          COLLECTOR_FUNCTION: !Ref CollectorFunction
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref JobsTable
+        - LambdaInvokePolicy:
+            FunctionName: !Ref CollectorFunction
+      Events:
+        GetJobs:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /jobs
+            Method: GET
+        GetSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /settings
+            Method: GET
+        PutSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /settings
+            Method: PUT
+            Auth:
+              Authorizer: CognitoJwt
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2024
+        EntryPoints:
+          - src/functions/api/index.ts
+        OutExtension:
+          - .js=.mjs
+        External:
+          - '@aws-sdk/*'
+
 Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  CognitoDomain:
+    Value: !Sub https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com
+  UserPoolId:
+    Value: !Ref UserPool
+  PanelClientId:
+    Value: !Ref PanelClient
   JobsTableName:
     Value: !Ref JobsTable
   CollectorFunctionName:

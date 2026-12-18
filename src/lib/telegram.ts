@@ -16,10 +16,13 @@ export function formatJob(job: ScoredJob): string {
 }
 
 // Agrupa las ofertas en el menor número de mensajes posible.
-export function buildMessages(jobs: ScoredJob[]): string[] {
+export function buildMessages(jobs: ScoredJob[], panelUrl?: string): string[] {
   const shown = jobs.slice(0, MAX_JOBS_PER_RUN);
   const blocks = shown.map(formatJob);
-  if (jobs.length > shown.length) blocks.push(`Y ${jobs.length - shown.length} ofertas más con puntaje alto en el panel.`);
+  if (jobs.length > shown.length) {
+    const rest = `Y ${jobs.length - shown.length} ofertas más con puntaje alto`;
+    blocks.push(panelUrl ? `${rest} en <a href="${escapeHtml(panelUrl)}">el panel</a>.` : `${rest}.`);
+  }
 
   const messages: string[] = [];
   let current = `Radar de empleo: ${jobs.length} ${jobs.length === 1 ? 'oferta nueva' : 'ofertas nuevas'}`;

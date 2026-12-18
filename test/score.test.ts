@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Job } from '../src/lib/normalize.ts';
-import { NOTIFY_THRESHOLD, scoreJob } from '../src/lib/score.ts';
+import { DEFAULT_PROFILE, scoreJob, type Profile } from '../src/lib/score.ts';
+
+const NOTIFY_THRESHOLD = DEFAULT_PROFILE.threshold;
 
 const makeJob = (overrides: Partial<Job> = {}): Job => ({
   id: 'oferta',
@@ -82,4 +84,29 @@ test('oferta en inglés resta y el puntaje nunca baja de 0 ni pasa de 100', () =
   }));
   assert.equal(ideal.score, 95);
   assert.ok(ideal.score <= 100);
+});
+
+test('el perfil define habilidades, pesos negativos y palabras clave con símbolos', () => {
+  const profile: Profile = {
+    ...DEFAULT_PROFILE,
+    skills: [
+      { name: 'C++', keywords: ['c++'], points: 10 },
+      { name: '.NET', keywords: ['.net'], points: 10 },
+      { name: 'PHP', keywords: ['php'], points: -10 },
+    ],
+  };
+  const res = scoreJob(makeJob({ text: 'Buscamos C++ y .NET, nada de PHP' }), profile);
+  assert.deepEqual(res.skills, ['C++', '.NET', 'PHP']);
+  assert.ok(res.reasons.includes('Stack: C++, .NET, PHP (+10)'));
+  // una palabra clave con caracteres especiales no rompe ni amplía la búsqueda
+  assert.deepEqual(scoreJob(makeJob({ text: 'cxx' }), { ...profile, skills: [{ name: 'X', keywords: ['c.x'], points: 5 }] }).skills, []);
+});
+
+test('el perfil decide si se penaliza el inglés y en qué países se acepta presencialidad', () => {
+  const job = makeJob({ modality: 'hybrid', countries: ['Chile'], text: 'Inglés avanzado' });
+  const base = scoreJob(job);
+  const custom = scoreJob(job, { ...DEFAULT_PROFILE, penalizeAdvancedEnglish: false, onsiteCountries: ['Chile'] });
+  assert.ok(base.reasons.includes('Pide inglés B2 o superior (-25)'));
+  assert.ok(!custom.reasons.some((r) => r.startsWith('Pide inglés')));
+  assert.ok(custom.reasons.includes('Presencial o híbrida en Chile (+10)'));
 });

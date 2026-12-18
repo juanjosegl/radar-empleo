@@ -76,3 +76,23 @@ Notas para el README y para los posts de LinkedIn.
 - La primera invocación falló con `ProvisionedThroughputExceededException`. Una tabla recién creada no tiene capacidad de ráfaga acumulada, y el ítem snapshot (unos 28 KB, o sea 28 WCU en una sola escritura) superaba las 10 WCU. Solución: reintentos adaptativos del SDK (`retryMode: 'adaptive'`), que frenan del lado del cliente, y 15 WCU. Como el aviso va antes de guardar, el mensaje de Telegram ya había salido.
 - Segunda invocación: 474 ofertas revisadas en 6,4 segundos, 144 MB de memoria usados de 256 MB.
 - Leer los ids guardados consume 31,5 RCU por ejecución (474 ítems, unos 250 KB).
+
+## Hito 3 - API, panel y perfil editable (2026-12-18)
+
+### Decisiones
+- Panel web en GitHub Pages en lugar de app de escritorio: cualquiera lo abre con un enlace, sirve como demo para reclutadores y cuesta 0.
+- El perfil de búsqueda dejó de estar en el código: vive en DynamoDB (`SETTINGS/profile`) y se edita desde el panel. Al guardar, la API invoca el collector en segundo plano y las ofertas se vuelven a puntuar en segundos.
+- Edición protegida con Amazon Cognito, plan Lite: 10.000 usuarios activos al mes gratis y sin vencimiento. Sin registro público (solo el administrador crea usuarios) y con el autorizador JWT de la HTTP API, así que la Lambda nunca recibe una petición sin token válido.
+- Inicio de sesión con código de autorización y PKCE escrito a mano (unas 40 líneas con `crypto.subtle`), sin librerías de autenticación.
+- Las palabras clave que llegan del panel se escapan antes de armar la expresión regular, así nadie puede inyectar un patrón (por ejemplo, uno que dispare un ReDoS). El perfil se valida campo por campo y se reconstruye para descartar atributos desconocidos.
+- Rediseño del snapshot: ahora guarda las ofertas publicadas ya puntuadas (sin el texto completo). El panel lee un solo ítem y `GET /jobs` no necesita consultas ni índices.
+- Las marcas de "oferta ya vista" quedaron mínimas (id, fecha y TTL): leer los ids por ejecución bajó de 31,5 a unas pocas RCU.
+- La API guarda el snapshot un minuto en memoria y responde con `Cache-Control: max-age=300`.
+- La HTTP API está limitada a 2 peticiones por segundo (ráfaga de 5): es pública y cada lectura consume capacidad de DynamoDB.
+- Términos de Get on Board: el panel cita la fuente, enlaza cada oferta y `GET /jobs` deja de mostrar datos si el snapshot tiene más de 24 horas.
+- El panel no usa frameworks: un solo archivo de JavaScript con módulos ES. Todo se pinta con `textContent`, nunca con `innerHTML`, así un título de oferta no puede inyectar código.
+
+### Cifras
+- 286 de 474 ofertas quedan en el panel (las de puntaje 0 se descartan). El snapshot pesa unos 160 KB.
+- Lambda de la API empaquetada: 5,9 KB. Collector: 7,5 KB.
+- 25 pruebas automáticas.
