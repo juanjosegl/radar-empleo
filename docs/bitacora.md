@@ -1,0 +1,51 @@
+# Bitácora de decisiones y cifras
+
+Notas para el README y para los posts de LinkedIn.
+
+## Hito 0 - Verificación del Free plan (2026-12-18)
+
+### Condiciones del Free plan de AWS (documentación oficial)
+- Crédito de bienvenida: 100 USD. Hasta 100 USD más por actividades (20 USD cada una). Tres actividades encajan con el proyecto: crear un presupuesto en AWS Budgets, crear una app con Lambda y crear una tabla en DynamoDB.
+- Duración: 6 meses o hasta gastar los créditos, lo que ocurra primero. No se puede extender.
+- Al terminar: la cuenta se cierra y AWS guarda los datos 90 días. Para recuperarla hay que pasar al Paid plan dentro de esos 90 días.
+- En el Free plan solo está activa la capa "Always Free". Las ofertas de 12 meses (API Gateway, S3) no aplican: su uso se descuenta de los créditos.
+- El Always Free sigue vigente después de pasar al Paid plan.
+- Trampa: unirse a AWS Organizations (por ejemplo, para usar IAM Identity Center) pasa la cuenta al Paid plan automáticamente.
+- Contradicción en la documentación: el vencimiento de los créditos aparece como 6 meses y como 12 meses. Revisar la fecha real en la consola de Billing.
+
+### Límites gratuitos por servicio
+| Servicio | Límite gratis | Tipo |
+|---|---|---|
+| Lambda | 1M solicitudes y 400.000 GB-s al mes | Always Free |
+| DynamoDB | 25 GB, 25 RCU y 25 WCU aprovisionadas | Always Free (solo modo aprovisionado) |
+| EventBridge Scheduler | 14M invocaciones al mes | Free Tier |
+| SNS | 1.000 correos al mes | Always Free |
+| CloudWatch | 5 GB de logs, 10 alarmas, 10 métricas | Free Tier |
+| SSM Parameter Store | Parámetros estándar sin costo | Sin costo |
+| AWS Budgets | Presupuestos con notificaciones sin costo | Sin costo |
+| API Gateway HTTP API | 1M llamadas al mes, 12 meses, solo Paid plan | Créditos en el Free plan (1 USD por millón) |
+| S3 (artefactos de SAM) | 12 meses, solo Paid plan | Créditos (KB de uso) |
+
+### Get on Board
+- API pública verificada: `GET https://www.getonbrd.com/api/v0/search/jobs?query=...` responde 200 sin API key. También `GET /api/v0/categories/{slug}/jobs`.
+- Límite actual: 20 solicitudes cada 5 segundos por IP.
+- Términos (sección 7.1): citar "Get on Board" como fuente, enlazar cada oferta a `links.public_url`, mostrar los datos sin alterar, refrescar al menos cada 24 h y quitar ofertas que dejen de estar publicadas, no recolectar postulaciones, no revender los datos ni entrenar modelos. Las alertas y recomendaciones están permitidas.
+
+### Decisiones
+- DynamoDB en modo aprovisionado (no on-demand): el Always Free solo cubre capacidad aprovisionada. Con on-demand, cada escritura se cobra.
+- Lambdas fuera de VPC: salen a internet (Get on Board, Telegram) sin NAT Gateway.
+- El panel solo muestra ofertas vistas por el collector en las últimas 24 h, para cumplir los términos de Get on Board.
+- Acceso local con `aws login` (credenciales temporales) en vez de claves de acceso.
+
+## Hito 1 - Collector y puntuación en local (2026-12-18)
+
+### Decisiones
+- Node 24 ejecuta TypeScript directamente (type stripping): sin tsx, ts-node ni paso de compilación para las pruebas. Solo dos dependencias de desarrollo: `typescript` (chequeo de tipos) y `@types/node`.
+- Pruebas con `node:test`, el runner integrado de Node: cero dependencias de pruebas.
+- Se consultan 4 categorías de Get on Board (programming, sysadmin-devops-qa, mobile-developer, machine-learning-ai) en vez de buscar palabra por palabra: menos peticiones y nada se escapa.
+- Expresiones regulares con límites de palabra Unicode: `\b` de JavaScript no reconoce tildes, y había que evitar que "Java" coincidiera con "JavaScript" o "IA" con "historia".
+- Puntaje de 0 a 100: stack (hasta 50), título (10), idioma (+15 español, -15 inglés), modalidad (+20 remota, -30 presencial fuera de Colombia) y -25 si pide inglés B2 o superior. Umbral de aviso: 60.
+
+### Cifras de la primera ejecución real
+- 475 ofertas recibidas en 4,4 segundos, 35 con puntaje de 60 o más (7 %).
+- 12 pruebas automáticas.

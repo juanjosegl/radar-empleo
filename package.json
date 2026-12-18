@@ -1,0 +1,21 @@
+{
+  "name": "radar-empleo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servicio serverless en AWS que busca ofertas de empleo, las puntúa contra un perfil y avisa por Telegram.",
+  "author": "Juan José Gutiérrez Lasso",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc",
+    "local": "node scripts/local.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
