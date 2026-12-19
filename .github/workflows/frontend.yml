@@ -1,0 +1,33 @@
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # token OIDC para asumir el rol de AWS, sin claves guardadas
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::807857683278:role/radar-deploy-github
+          aws-region: us-east-2
+      - name: Publicar en S3 e invalidar la caché de CloudFront
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name radar-empleo \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          aws s3 sync frontend "s3://$(output SiteBucketName)" --delete
+          aws cloudfront create-invalidation --distribution-id "$(output SiteDistributionId)" --paths '/*'

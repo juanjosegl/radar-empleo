@@ -1,0 +1,17 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "radar-empleo"
+region = "us-east-2"
+
+[default.build.parameters]
+cached = true
+
+# El bucket y el rol salen de bootstrap.yaml. CloudFormation despliega con ese rol,
+# tanto desde GitHub Actions como desde una terminal local.
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+s3_bucket = "radar-empleo-artifacts-807857683278"
+s3_prefix = "radar-empleo"
+role_arn = "arn:aws:iam::807857683278:role/radar-deploy-cloudformation"
+confirm_changeset = true

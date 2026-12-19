@@ -96,3 +96,19 @@ Notas para el README y para los posts de LinkedIn.
 - 286 de 474 ofertas quedan en el panel (las de puntaje 0 se descartan). El snapshot pesa unos 160 KB.
 - Lambda de la API empaquetada: 5,9 KB. Collector: 7,5 KB.
 - 25 pruebas automáticas.
+
+## Hito 4 - CI/CD con OIDC y panel en S3 + CloudFront (2026-12-19)
+
+### Decisiones
+- Un solo repositorio con `backend/` y `frontend/`. Cada carpeta tiene su workflow, que corre solo si esa carpeta cambia: la separación de dos repos sin duplicar configuración ni coordinar cambios entre ellos.
+- GitHub Actions entra a AWS con OIDC: GitHub firma un token de corta vida y AWS lo cambia por credenciales temporales. No hay claves de acceso guardadas en ningún lado.
+- El rol que asume GitHub solo acepta tokens de la rama `main` de este repositorio. No puede crear recursos por sí mismo: lanza el stack con un segundo rol de CloudFormation y además solo puede subir el panel e invalidar la caché.
+- El rol de CloudFormation tiene PowerUserAccess y permisos de IAM limitados a roles que empiezan por `radar-empleo-`. Su propio nombre (`radar-deploy-cloudformation`) queda fuera de ese patrón, así el stack no puede ampliarse los permisos.
+- Los roles y el proveedor OIDC viven en un stack aparte (`bootstrap.yaml`) que se despliega una sola vez a mano: es el huevo y la gallina, el pipeline no puede crear el rol con el que se autentica.
+- Los paquetes de SAM van a un bucket propio con borrado automático a los 7 días, en lugar del bucket que crea `resolve_s3`, que crece para siempre.
+- El panel pasó de GitHub Pages a un bucket S3 privado servido por CloudFront con Origin Access Control: nadie puede leer el bucket directamente, HTTPS obligatorio y cabeceras de seguridad con políticas administradas por AWS. GitHub Pages quedó como redirección para no romper enlaces viejos.
+- CloudFront con la capa gratuita normal (1 TB y 10 millones de peticiones al mes) y no con el plan de tarifa plana Free, que exige asociar AWS WAF.
+
+### Cifras
+- El stack de arranque crea 4 recursos. Agregar S3 y CloudFront al stack principal tomó unos 5 minutos, casi todo esperando la distribución.
+- Las sesiones de `aws login` duran como máximo 12 horas. Con una sesión vieja, CloudFormation rechazó la creación de roles con "The security token included in the request is invalid" aunque otras llamadas seguían funcionando.

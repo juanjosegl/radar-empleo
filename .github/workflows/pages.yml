@@ -1,9 +1,9 @@
-name: Panel
+name: Redireccion en GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['.github/pages/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: web
+          path: .github/pages
       - id: deployment
         uses: actions/deploy-pages@v4
