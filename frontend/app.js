@@ -213,8 +213,12 @@ async function saveProfile(event) {
     penalizeAdvancedEnglish: form.penalizeAdvancedEnglish.checked,
   };
 
+  const save = $('#save');
+  const saveStatus = (text) => { $('#save-status').textContent = text; };
   $('#profile-errors').replaceChildren();
-  $('#save').disabled = true;
+  save.disabled = true;
+  saveStatus('Guardando...');
+  let refreshing = false;
   try {
     const res = await fetch(`${CONFIG.apiUrl}/settings`, {
       method: 'PUT',
@@ -223,13 +227,25 @@ async function saveProfile(event) {
     });
     if (res.status === 401) return login();
     const data = await res.json();
-    if (!res.ok) return $('#profile-errors').replaceChildren(...(data.errors ?? ['Error al guardar']).map((e) => h('li', { textContent: e })));
+    if (!res.ok) {
+      saveStatus('');
+      return $('#profile-errors').replaceChildren(...(data.errors ?? ['Error al guardar']).map((e) => h('li', { textContent: e })));
+    }
     state.profile = data.profile;
-    setStatus('Perfil guardado. Volviendo a puntuar las ofertas, tarda unos segundos.');
+    refreshing = true;
+    saveStatus('Perfil guardado. Volviendo a puntuar las ofertas, tarda alrededor de un minuto.');
     // El collector corre en segundo plano y la API guarda en caché el snapshot por un minuto.
-    setTimeout(() => loadJobs().then(() => setStatus('Ofertas actualizadas con el perfil nuevo.')).catch(() => {}), 65_000);
+    // El botón sigue bloqueado mientras tanto para no lanzar varias ejecuciones seguidas.
+    setTimeout(() => {
+      loadJobs()
+        .then(() => saveStatus('Listo: las ofertas ya están puntuadas con el perfil nuevo.'))
+        .catch(() => saveStatus('Perfil guardado, pero no se pudieron recargar las ofertas. Recarga la página.'))
+        .finally(() => { save.disabled = false; });
+    }, 65_000);
+  } catch {
+    saveStatus('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.');
   } finally {
-    $('#save').disabled = false;
+    if (!refreshing) save.disabled = false;
   }
 }
 

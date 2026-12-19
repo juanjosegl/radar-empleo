@@ -52,6 +52,7 @@ async function putSettings(event: Event) {
 
   await saveProfile(result.profile);
   // Vuelve a puntuar con el perfil nuevo sin esperar las 2 horas del Scheduler.
+  // shortcut: dos guardados seguidos lanzan collectors en paralelo y podrían repetir un aviso de Telegram; el panel bloquea el botón mientras tanto. Si llega a pasar, usar un candado en DynamoDB.
   await lambda.send(new InvokeCommand({ FunctionName: process.env.COLLECTOR_FUNCTION, InvocationType: 'Event' }));
   cached = undefined;
   return json(200, { profile: result.profile, refreshing: true });
