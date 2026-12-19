@@ -223,7 +223,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: radar-empleo-api
-      Description: GET /jobs, GET /settings y PUT /settings para el panel.
+      Description: API NestJS del panel - GET /jobs, GET /settings y PUT /settings.
       CodeUri: .
       Handler: index.handler
       Timeout: 10
@@ -264,12 +264,21 @@ Resources:
       BuildProperties:
         Format: esm
         Target: es2024
+        Minify: true
         EntryPoints:
           - src/functions/api/index.ts
         OutExtension:
           - .js=.mjs
+        # Express y serverless-express son CommonJS: en un bundle ESM necesitan un require real.
+        Banner:
+          - js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+        # Paquetes opcionales de NestJS que esta API no usa.
         External:
           - '@aws-sdk/*'
+          - '@nestjs/microservices'
+          - '@nestjs/websockets'
+          - class-transformer
+          - class-validator
 
   # --- Alarmas: un correo si alguna Lambda falla ---
 

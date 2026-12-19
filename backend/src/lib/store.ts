@@ -1,5 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, paginateQuery } from '@aws-sdk/lib-dynamodb';
+import type { PanelJob } from '../contract.ts';
 import { DEFAULT_PROFILE, type Profile, type ScoredJob } from './score.ts';
 
 // Una sola tabla:
@@ -10,7 +11,7 @@ const TTL_DAYS = 30;
 // DynamoDB admite ítems de hasta 400 KB; se deja margen para el resto de atributos.
 const MAX_SNAPSHOT_BYTES = 350_000;
 
-export type PanelJob = Omit<ScoredJob, 'text'>;
+export type { PanelJob };
 export type Snapshot = { updatedAt: string; jobs: PanelJob[] };
 
 // Reintentos adaptativos: el SDK frena solo cuando la capacidad aprovisionada se agota (por ejemplo, en la primera carga).

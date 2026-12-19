@@ -6,7 +6,8 @@
     "strict": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
+    // NestJS usa decoradores legacy; la inyección se declara con @Inject explícito, sin emitDecoratorMetadata.
+    "experimentalDecorators": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "types": ["node"]

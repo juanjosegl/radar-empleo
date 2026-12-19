@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
     "local": "node scripts/local.ts",
     "build": "sam build",
@@ -21,8 +21,22 @@
     "@aws-sdk/client-lambda": "^3.1194.0",
     "@aws-sdk/client-ssm": "^3.1193.0",
     "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@nestjs/testing": "^12.7.3",
+    "@types/aws-lambda": "^8.10.165",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
     "esbuild": "^0.28.2",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@codegenie/serverless-express": "^5.0.0",
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/platform-express": "^12.7.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
   }
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterJobs } from '../src/functions/api/index.ts';
+import { filterJobs } from '../src/functions/api/jobs/jobs.service.ts';
 import { DEFAULT_PROFILE } from '../src/lib/score.ts';
 import { buildSnapshot } from '../src/lib/store.ts';
 import { validateProfile } from '../src/lib/validate.ts';
