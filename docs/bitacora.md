@@ -111,4 +111,5 @@ Notas para el README y para los posts de LinkedIn.
 
 ### Cifras
 - El stack de arranque crea 4 recursos. Agregar S3 y CloudFront al stack principal tomó unos 5 minutos, casi todo esperando la distribución.
+- GitHub firma los tokens OIDC con ids inmutables (`repo:juanjosegl@161148042/radar-empleo@1502459119:...`), no con el nombre del repo. La primera condición con el nombre falló con "Not authorized to perform sts:AssumeRoleWithWebIdentity"; CloudTrail mostró el sub real. Con ids, un repo borrado y recreado con el mismo nombre no hereda el acceso.
 - Las sesiones de `aws login` duran como máximo 12 horas. Con una sesión vieja, CloudFormation rechazó la creación de roles con "The security token included in the request is invalid" aunque otras llamadas seguían funcionando.

@@ -4,9 +4,12 @@ Description: >-
   Se despliega una sola vez a mano: aws cloudformation deploy --template-file bootstrap.yaml --stack-name radar-empleo-bootstrap --capabilities CAPABILITY_NAMED_IAM
 
 Parameters:
-  GitHubRepo:
+  # GitHub firma el token con ids inmutables de usuario y repo: si alguien borra el repo y crea
+  # otro con el mismo nombre, su token no sirve aqui. Se consulta con:
+  # gh api repos/juanjosegl/radar-empleo/actions/oidc/customization/sub
+  GitHubSubjectPrefix:
     Type: String
-    Default: juanjosegl/radar-empleo
+    Default: repo:juanjosegl@161148042/radar-empleo@1502459119
   AppStackName:
     Type: String
     Default: radar-empleo
@@ -88,7 +91,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/main
       Policies:
         - PolicyName: desplegar-radar-empleo
           PolicyDocument:
