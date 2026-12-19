@@ -113,3 +113,14 @@ Notas para el README y para los posts de LinkedIn.
 - El stack de arranque crea 4 recursos. Agregar S3 y CloudFront al stack principal tomó unos 5 minutos, casi todo esperando la distribución.
 - GitHub firma los tokens OIDC con ids inmutables (`repo:juanjosegl@161148042/radar-empleo@1502459119:...`), no con el nombre del repo. La primera condición con el nombre falló con "Not authorized to perform sts:AssumeRoleWithWebIdentity"; CloudTrail mostró el sub real. Con ids, un repo borrado y recreado con el mismo nombre no hereda el acceso.
 - Las sesiones de `aws login` duran como máximo 12 horas. Con una sesión vieja, CloudFormation rechazó la creación de roles con "The security token included in the request is invalid" aunque otras llamadas seguían funcionando.
+
+## Hito 5 - Alarmas y README final (2026-12-19)
+
+### Decisiones
+- Una alarma de CloudWatch por Lambda sobre la métrica `Errors` (suma de 5 minutos, umbral 1). Avisa por correo con SNS al fallar y también cuando vuelve a estar bien.
+- `TreatMissingData: notBreaching`: el collector corre cada 2 horas, así que la mayoría de los periodos no tiene datos y eso no es una falla.
+- El correo de las alertas está en SSM y la plantilla lo lee con una referencia dinámica (`{{resolve:ssm:...}}`), así no queda escrito en el repositorio público.
+- Las alarmas se desplegaron con el pipeline, no desde la terminal: primer cambio de infraestructura hecho solo con un push.
+
+### Cifras
+- 2 alarmas de 10 gratis. El despliegue desde GitHub Actions tarda menos de un minuto.
