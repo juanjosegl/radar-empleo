@@ -3,7 +3,7 @@
 [![Backend](https://github.com/juanjosegl/radar-empleo/actions/workflows/backend.yml/badge.svg)](https://github.com/juanjosegl/radar-empleo/actions/workflows/backend.yml)
 [![Frontend](https://github.com/juanjosegl/radar-empleo/actions/workflows/frontend.yml/badge.svg)](https://github.com/juanjosegl/radar-empleo/actions/workflows/frontend.yml)
 
-Servicio serverless en AWS que cada 2 horas busca ofertas de empleo nuevas, las puntúa contra mi perfil y me avisa por Telegram de las que encajan. Un panel web permite filtrarlas y editar el perfil de búsqueda.
+Servicio serverless en AWS que cada 2 horas busca ofertas de empleo nuevas, las puntúa contra mi perfil y me avisa por Telegram de las que encajan. Un panel en React permite filtrarlas, ver por qué cada oferta tiene su puntaje y editar el perfil de búsqueda, en español o inglés y con tema claro u oscuro.
 
 **Panel en vivo:** https://d2hm7z6t1rqhcq.cloudfront.net/
 
@@ -17,8 +17,8 @@ flowchart LR
     SCH[EventBridge Scheduler<br/>cada 2 horas] --> COL[Lambda collector]
     COL --> DDB[(DynamoDB)]
     COL --> SSM[SSM Parameter Store<br/>token de Telegram]
-    CF[CloudFront] --> S3[(S3 privado<br/>panel web)]
-    API[API Gateway<br/>HTTP API] --> APIF[Lambda API]
+    CF[CloudFront] --> S3[(S3 privado<br/>panel React)]
+    API[API Gateway<br/>HTTP API] --> APIF[Lambda API<br/>NestJS]
     APIF --> DDB
     APIF -. al guardar el perfil .-> COL
     COG[Cognito] -. JWT .-> API
@@ -36,8 +36,8 @@ flowchart LR
 - **Recolección:** EventBridge Scheduler activa la Lambda `collector` cada 2 horas. Consulta la API pública de [Get on Board](https://www.getonbrd.com), normaliza y deduplica las ofertas, y marca en DynamoDB las ya vistas con un TTL de 30 días.
 - **Puntuación:** reglas y palabras clave, sin modelos de lenguaje de pago. Suma por tecnologías del perfil, idioma, modalidad y ubicación, y resta si piden inglés avanzado. Cada oferta guarda los motivos de su puntaje.
 - **Avisos:** las ofertas nuevas que superan el umbral llegan por Telegram. El token del bot está cifrado en SSM Parameter Store.
-- **API:** HTTP API con `GET /jobs` y `GET /settings` públicas y `PUT /settings` protegida con Cognito y un autorizador JWT. Limitada a 2 peticiones por segundo.
-- **Panel:** HTML, CSS y JavaScript sin frameworks, en un bucket S3 privado servido por CloudFront con Origin Access Control. El inicio de sesión usa código de autorización con PKCE.
+- **API:** NestJS sobre Lambda (módulos, controladores, servicios inyectables, un pipe de validación y un filtro de errores) detrás de una HTTP API. `GET /jobs` y `GET /settings` son públicas y `PUT /settings` está protegida con Cognito y un autorizador JWT. Limitada a 2 peticiones por segundo.
+- **Panel:** React 19 + TypeScript con Vite, TanStack Query para los datos, react-hook-form para el perfil y react-i18next para español e inglés. Los tipos de las respuestas se importan del contrato de la API, así un cambio en el backend rompe la compilación del panel en vez de romperlo en producción. Se sirve desde un bucket S3 privado a través de CloudFront con Origin Access Control. El inicio de sesión usa código de autorización con PKCE, sin SDK.
 - **Perfil editable:** tecnologías y su peso, umbral, categorías y países viven en DynamoDB. Al guardarlos, la API vuelve a ejecutar el collector y el panel se actualiza en segundos.
 - **Observabilidad:** logs con retención de 7 días y una alarma por Lambda que avisa por correo si hay errores.
 - **Infraestructura como código:** todo con AWS SAM (CloudFormation). Fuera de las plantillas solo quedan los parámetros de SSM y el presupuesto de AWS Budgets.
@@ -52,7 +52,7 @@ Diseñado para costo 0 dentro del Free plan de AWS, con una alerta de AWS Budget
 | Lambda | 360 ejecuciones del collector, unos 600 GB-s | 1M solicitudes y 400.000 GB-s (Always Free) |
 | DynamoDB | 10 RCU y 15 WCU aprovisionadas, menos de 1 MB | 25 RCU, 25 WCU y 25 GB (Always Free) |
 | EventBridge Scheduler | 360 invocaciones | 14M invocaciones |
-| CloudFront | Unos 30 KB por visita | 1 TB y 10M peticiones |
+| CloudFront | Unos 250 KB en la primera visita; los assets quedan en caché un año | 1 TB y 10M peticiones |
 | Cognito | 1 usuario | 10.000 usuarios activos (plan Lite) |
 | SNS y CloudWatch | 2 alarmas, correos solo si hay errores | 10 alarmas, 1.000 correos, 5 GB de logs |
 | SSM Parameter Store | 3 parámetros estándar | Sin costo |
@@ -67,23 +67,30 @@ Servicios descartados por cobrar por hora o por uso fuera de la capa gratuita: E
 - Bucket del panel privado: solo CloudFront puede leerlo. HTTPS obligatorio y cabeceras de seguridad (HSTS, `X-Frame-Options`, `nosniff`).
 - Cognito sin registro público; solo el administrador crea usuarios.
 - El perfil que llega del panel se valida campo por campo y las palabras clave se escapan antes de armar expresiones regulares.
-- El panel pinta todo con `textContent`, nunca con `innerHTML`.
+- El panel no usa `dangerouslySetInnerHTML`: React escapa todo lo que pinta, así un título de oferta no puede inyectar código. Las fuentes se sirven desde el propio dominio, sin peticiones a terceros.
 - CORS limitado al dominio del panel.
 
 ## Desarrollo local
 
-Requiere Node 24, que ejecuta TypeScript directamente.
+Requiere Node 24.
 
 ```bash
 cd backend
 npm ci
-npm test          # 25 pruebas: normalización, puntuación, mensajes, API y validación
+npm test          # 32 pruebas: normalización, puntuación, mensajes, validación y e2e de la API NestJS
 npm run typecheck
 npm run local     # consulta Get on Board e imprime las ofertas que superan el umbral
 npm run deploy    # sam build + sam deploy (requiere aws login)
 ```
 
-Para probar el panel en local: `python -m http.server 5500 --directory frontend`.
+```bash
+cd frontend
+npm ci
+npm run dev       # http://localhost:5500 contra la API desplegada (origen permitido en CORS y Cognito)
+npm test          # Vitest + Testing Library
+npm run lint
+npm run build     # typecheck + build de producción en dist/
+```
 
 ## Despliegue desde cero
 
@@ -95,13 +102,14 @@ Para probar el panel en local: `python -m http.server 5500 --directory frontend`
 ## Estructura
 
 ```
-backend/     plantilla SAM, Lambdas (collector y API), lógica compartida y pruebas
-  bootstrap.yaml  proveedor OIDC de GitHub y roles de despliegue (se crea una vez)
-frontend/    panel web estático, servido desde S3 a través de CloudFront
+backend/     plantilla SAM, Lambdas (collector y API NestJS), lógica compartida y pruebas
+  src/contract.ts  tipos de las respuestas HTTP, compartidos con el panel
+  bootstrap.yaml   proveedor OIDC de GitHub y roles de despliegue (se crea una vez)
+frontend/    panel React + Vite, servido desde S3 a través de CloudFront
 docs/        bitácora de decisiones y cifras
 .github/workflows/
   backend.yml    pruebas en cada push; en main, sam deploy con OIDC
-  frontend.yml   en main, publica el panel en S3 e invalida la caché de CloudFront
+  frontend.yml   lint, pruebas y build en cada push; en main, publica dist/ en S3 e invalida la caché de CloudFront
   pages.yml      redirección desde GitHub Pages al panel
 ```
 

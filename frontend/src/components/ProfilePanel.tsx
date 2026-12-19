@@ -1,0 +1,246 @@
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import type { SettingsResponse } from '../../../backend/src/contract.ts';
+import { ApiError, useSaveProfile } from '../lib/api.ts';
+import { login, type Session } from '../lib/auth.ts';
+import { fromForm, toForm, type ProfileForm as FormValues } from '../lib/profile.ts';
+import { CloseIcon, LockIcon, PlusIcon } from './icons.tsx';
+import styles from './ProfilePanel.module.css';
+
+// El collector tarda menos de un minuto y la API guarda el snapshot en caché otro minuto.
+const RESCORE_SECONDS = 65;
+
+type Props = { query: UseQueryResult<SettingsResponse>; session: Session | null };
+
+export function ProfilePanel({ query, session }: Props) {
+  const { t } = useTranslation();
+  if (query.isPending) return <div className={styles.loading} aria-hidden="true" />;
+  if (query.isError)
+    return (
+      <p role="alert" className={styles.status}>
+        {t('jobs.error')}
+      </p>
+    );
+  return <ProfileForm settings={query.data} session={session} />;
+}
+
+type Phase =
+  { kind: 'idle' } | { kind: 'rescoring'; left: number } | { kind: 'done' } | { kind: 'error'; message: 'profile.saveError' | 'profile.reloadError' };
+
+function ProfileForm({ settings, session }: { settings: SettingsResponse; session: Session | null }) {
+  const { t } = useTranslation();
+  const editable = Boolean(session);
+  const client = useQueryClient();
+  const save = useSaveProfile(session?.access);
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<FormValues>({ defaultValues: toForm(settings.profile) });
+  const skills = useFieldArray({ control, name: 'skills' });
+  const watchedSkills = useWatch({ control, name: 'skills' });
+
+  // Cuenta regresiva mientras el collector vuelve a puntuar; al terminar se recargan las ofertas.
+  useEffect(() => {
+    if (phase.kind !== 'rescoring') return;
+    if (phase.left > 0) {
+      const tick = setTimeout(() => setPhase({ kind: 'rescoring', left: phase.left - 1 }), 1000);
+      return () => clearTimeout(tick);
+    }
+    client
+      .refetchQueries({ queryKey: ['jobs'] }, { throwOnError: true })
+      .then(() => setPhase({ kind: 'done' }))
+      .catch(() => setPhase({ kind: 'error', message: 'profile.reloadError' }));
+  }, [phase, client]);
+
+  async function onSubmit(values: FormValues) {
+    if (!session) return login();
+    setServerErrors([]);
+    try {
+      const { profile } = await save.mutateAsync(fromForm(values));
+      reset(toForm(profile));
+      setPhase({ kind: 'rescoring', left: RESCORE_SECONDS });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return login();
+      if (error instanceof ApiError && error.status === 400 && error.errors.length) setServerErrors(error.errors);
+      else setPhase({ kind: 'error', message: 'profile.saveError' });
+    }
+  }
+
+  const busy = save.isPending || phase.kind === 'rescoring';
+  const range = (min: number, max: number) => ({
+    valueAsNumber: true,
+    required: t('profile.required'),
+    min: { value: min, message: t('profile.range', { min, max }) },
+    max: { value: max, message: t('profile.range', { min, max }) },
+  });
+
+  const status =
+    phase.kind === 'rescoring'
+      ? t('profile.rescoring', { seconds: phase.left })
+      : phase.kind === 'done'
+        ? t('profile.done')
+        : phase.kind === 'error'
+          ? t(phase.message)
+          : save.isPending
+            ? t('profile.saving')
+            : isDirty
+              ? t('profile.unsaved')
+              : '';
+
+  return (
+    <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+      <div className={styles.banner} data-editable={editable || undefined}>
+        {!editable && <LockIcon />}
+        <p>{t(editable ? 'profile.editable' : 'profile.readOnly')}</p>
+        {!editable && (
+          <button type="button" className="btn btn-small" onClick={login}>
+            {t('profile.loginToEdit')}
+          </button>
+        )}
+      </div>
+
+      <fieldset disabled={!editable} className={styles.sections}>
+        <Section index="01" title={t('profile.skills')} help={t('profile.skillsHelp')}>
+          <div className={styles.skills} role="table" aria-label={t('profile.skills')}>
+            <div className={`${styles.skillRow} ${styles.skillHead}`} role="row">
+              <span role="columnheader">{t('profile.name')}</span>
+              <span role="columnheader">{t('profile.keywords')}</span>
+              <span role="columnheader">{t('profile.points')}</span>
+              <span role="columnheader" className="sr-only" />
+            </div>
+            {skills.fields.map((field, i) => {
+              const points = Number(watchedSkills?.[i]?.points) || 0;
+              const rowErrors = errors.skills?.[i];
+              return (
+                <div key={field.id} className={styles.skillRow} role="row">
+                  <span role="cell">
+                    <input
+                      className="input"
+                      aria-label={t('profile.name')}
+                      aria-invalid={Boolean(rowErrors?.name)}
+                      maxLength={40}
+                      {...register(`skills.${i}.name`, { required: true })}
+                    />
+                  </span>
+                  <span role="cell">
+                    <input
+                      className="input"
+                      aria-label={t('profile.keywords')}
+                      aria-invalid={Boolean(rowErrors?.keywords)}
+                      {...register(`skills.${i}.keywords`, { required: true })}
+                    />
+                  </span>
+                  <span role="cell" className={styles.points}>
+                    <input
+                      className="input mono"
+                      type="number"
+                      aria-label={t('profile.points')}
+                      aria-invalid={Boolean(rowErrors?.points)}
+                      {...register(`skills.${i}.points`, range(-50, 50))}
+                    />
+                    <span
+                      className={styles.weight}
+                      data-sign={points < 0 ? 'neg' : 'pos'}
+                      style={{ '--w': Math.min(Math.abs(points), 50) / 50 } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span role="cell">
+                    {editable && (
+                      <button
+                        type="button"
+                        className={styles.remove}
+                        aria-label={t('profile.remove', { name: watchedSkills?.[i]?.name || i + 1 })}
+                        onClick={() => skills.remove(i)}
+                      >
+                        <CloseIcon />
+                      </button>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {editable && (
+            <button type="button" className={`btn btn-ghost btn-small ${styles.add}`} onClick={() => skills.append({ name: '', keywords: '', points: 5 })}>
+              <PlusIcon /> {t('profile.addSkill')}
+            </button>
+          )}
+        </Section>
+
+        <Section index="02" title={t('profile.alerts')} help={t('profile.alertsHelp')}>
+          <div className={styles.alerts}>
+            <label className="field">
+              <span>{t('profile.threshold')}</span>
+              <input className="input mono" type="number" aria-invalid={Boolean(errors.threshold)} {...register('threshold', range(0, 100))} />
+              {errors.threshold && <small className={styles.error}>{errors.threshold.message}</small>}
+            </label>
+            <label className="field">
+              <span>{t('profile.onsite')}</span>
+              <input className="input" placeholder="Colombia" {...register('onsiteCountries')} />
+              <small className={styles.help}>{t('profile.onsiteHelp')}</small>
+            </label>
+            <label className={styles.check}>
+              <input type="checkbox" {...register('penalizeAdvancedEnglish')} />
+              {t('profile.english')}
+            </label>
+          </div>
+        </Section>
+
+        <Section index="03" title={t('profile.categories')} help={t('profile.categoriesHelp')}>
+          <div className={styles.categories}>
+            {Object.entries(settings.categories).map(([slug, name]) => (
+              <label key={slug} className="chip">
+                <input type="checkbox" value={slug} {...register('categories', { validate: (v) => v.length > 0 || t('profile.oneCategory') })} />
+                {t(`categories.${slug}`, { defaultValue: name })}
+              </label>
+            ))}
+          </div>
+          {errors.categories && <small className={styles.error}>{errors.categories.message}</small>}
+        </Section>
+      </fieldset>
+
+      {editable && (
+        <div className={styles.saveBar}>
+          {phase.kind === 'rescoring' && <span className={styles.progress} style={{ animationDuration: `${RESCORE_SECONDS}s` }} aria-hidden="true" />}
+          <div className={styles.saveInner}>
+            <div role="status" aria-live="polite" className={styles.status}>
+              {status}
+              {serverErrors.length > 0 && (
+                <ul role="alert" className={styles.serverErrors}>
+                  {serverErrors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button type="submit" className="btn" disabled={busy || !isDirty}>
+              {t('profile.save')}
+            </button>
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Section({ index, title, help, children }: { index: string; title: string; help: string; children: ReactNode }) {
+  return (
+    <section className={styles.section}>
+      <header className={styles.sectionHead}>
+        <span className={`${styles.index} mono`}>{index}</span>
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        <p className={styles.help}>{help}</p>
+      </header>
+      <div className={styles.sectionBody}>{children}</div>
+    </section>
+  );
+}

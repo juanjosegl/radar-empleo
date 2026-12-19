@@ -90,7 +90,7 @@ Notas para el README y para los posts de LinkedIn.
 - La API guarda el snapshot un minuto en memoria y responde con `Cache-Control: max-age=300`.
 - La HTTP API está limitada a 2 peticiones por segundo (ráfaga de 5): es pública y cada lectura consume capacidad de DynamoDB.
 - Términos de Get on Board: el panel cita la fuente, enlaza cada oferta y `GET /jobs` deja de mostrar datos si el snapshot tiene más de 24 horas.
-- El panel no usa frameworks: un solo archivo de JavaScript con módulos ES. Todo se pinta con `textContent`, nunca con `innerHTML`, así un título de oferta no puede inyectar código.
+- El panel no usa frameworks: un solo archivo de JavaScript con módulos ES. Todo se pinta con `textContent`, nunca con `innerHTML`, así un título de oferta no puede inyectar código. (En el hito 6 pasó a React.)
 
 ### Cifras
 - 286 de 474 ofertas quedan en el panel (las de puntaje 0 se descartan). El snapshot pesa unos 160 KB.
@@ -124,3 +124,24 @@ Notas para el README y para los posts de LinkedIn.
 
 ### Cifras
 - 2 alarmas de 10 gratis. El despliegue desde GitHub Actions tarda menos de un minuto.
+
+## Hito 6 - Panel en React y API en NestJS (2026-12-19)
+
+### Decisiones
+- La API pasó de un `switch` sobre `routeKey` a NestJS: módulos por funcionalidad (`jobs`, `settings`), servicios inyectables, un pipe que reutiliza `validateProfile` y un filtro global que mantiene la forma `{ errors: string[] }`. Se eligió NestJS por ser el framework de backend Node más pedido en ofertas remotas en español; en el snapshot del radar de ese día, 0 de 298 ofertas pedían Rust.
+- NestJS corre en Lambda con `@codegenie/serverless-express`. La app se crea una vez por contenedor y se reutiliza entre invocaciones.
+- esbuild no emite `emitDecoratorMetadata`, así que la inyección se declara con `@Inject(Clase)` explícito. Así se mantiene el empaquetado de SAM con esbuild en lugar de sumar SWC o tsc al build.
+- El bundle es ESM, pero Express es CommonJS: un `banner` con `createRequire` le da un `require` real. Los paquetes opcionales de Nest (microservicios, websockets, class-validator) quedan como externos.
+- DynamoDB y Lambda quedaron detrás de `StoreService` y `CollectorService`: las pruebas e2e levantan la app Nest completa con `@nestjs/testing` y supertest y reemplazan solo esos dos servicios.
+- El panel pasó a React 19 + TypeScript con Vite. TanStack Query maneja caché y reintentos, react-hook-form el formulario del perfil y react-i18next los idiomas. CSS Modules con tokens propios en lugar de Tailwind o una librería de componentes, para que el diseño no se parezca a todos los demás.
+- `backend/src/contract.ts` define las respuestas HTTP y el panel lo importa solo como tipos: si la API cambia una respuesta, el panel deja de compilar en CI.
+- Los motivos del puntaje se siguen guardando en español; el panel los reconoce por patrón y los traduce, sin tocar el formato que ya usa Telegram.
+- Tema claro, oscuro o según el sistema con `light-dark()` en cada token de color, y un script en `index.html` que aplica el tema guardado antes del primer pintado.
+- Diseño: papel cálido y un solo color de señal, serif editorial para titulares y mono para datos. El radar ubica cada oferta según su puntaje (más cerca del centro, mejor) y se ilumina al pasar sobre su tarjeta.
+- Fuentes desde npm (`@fontsource`), servidas desde CloudFront: sin peticiones a Google.
+- En S3, los assets con hash quedan en caché un año (`immutable`) y `index.html` se revalida siempre, así solo hace falta invalidar `index.html` en CloudFront.
+
+### Cifras
+- Lambda de la API empaquetada: 5,9 KB antes, 1,5 MB con NestJS y Express (minificado). En local la app Nest arranca en unos 70 ms.
+- Panel: 128 KB de JavaScript con gzip y 7 KB de CSS.
+- 32 pruebas en el backend (7 nuevas e2e de la API) y 8 en el panel.

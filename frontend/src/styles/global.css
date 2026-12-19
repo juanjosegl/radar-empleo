@@ -1,0 +1,144 @@
+/*
+  Dirección visual: cuaderno de instrumentos. Papel cálido y tinta en claro, verde casi negro en oscuro,
+  y un solo color de señal (bermellón) para lo que importa. Serif editorial para titulares, mono para datos.
+  Cada token define sus dos tonos con light-dark(); data-theme fuerza uno de los dos.
+*/
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(#f2efe7, #0d100e);
+  --surface: light-dark(#faf8f3, #141815);
+  --sunken: light-dark(#e9e4d8, #1b201c);
+  --ink: light-dark(#1a1916, #ebe8df);
+  --ink-2: light-dark(#5a564d, #a3a99f);
+  --ink-3: light-dark(#7a7569, #7b8178);
+  --line: light-dark(#d8d1c1, #262c27);
+  --line-strong: light-dark(#b9b09b, #3b443d);
+  --signal: light-dark(#b8380f, #ff7a4d);
+  --on-signal: light-dark(#fffaf5, #1a0b04);
+  --signal-soft: color-mix(in oklab, var(--signal) 12%, transparent);
+  --good: light-dark(#1d6b45, #6fd59f);
+  --warn: light-dark(#8f5400, #f2b350);
+  --bad: light-dark(#a3261b, #ff8f80);
+  --grid-dot: color-mix(in oklab, var(--ink) 10%, transparent);
+
+  --f-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --f-body: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --radius: 6px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --container: 1240px;
+
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  /* Papel cuadriculado muy tenue, como una hoja de medición. */
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
+}
+
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+::selection { background: var(--signal); color: var(--on-signal); }
+
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 2px; }
+
+.container { width: min(100% - 2.5rem, var(--container)); margin-inline: auto; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+.mono { font-family: var(--f-mono); font-feature-settings: 'zero' 1; }
+.eyebrow {
+  font-family: var(--f-mono); font-size: 0.72rem; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+}
+
+/* --- Botones --- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.5rem; padding: 0.5rem 1rem; border-radius: var(--radius);
+  border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
+  font-weight: 600; font-size: 0.92rem; cursor: pointer; text-decoration: none;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.btn:hover:not(:disabled) { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn-ghost:hover:not(:disabled) { background: var(--sunken); color: var(--ink); border-color: var(--ink); }
+.btn-small { min-height: 2rem; padding: 0.3rem 0.7rem; font-size: 0.82rem; }
+
+/* --- Campos --- */
+.field { display: grid; gap: 0.4rem; min-width: 0; }
+.field > span, .label { font-size: 0.82rem; font-weight: 600; color: var(--ink-2); }
+
+.input, select.input {
+  width: 100%; min-height: 2.5rem; padding: 0.5rem 0.75rem;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.input::placeholder { color: var(--ink-3); }
+.input:hover:not(:disabled) { border-color: var(--ink-2); }
+.input:focus-visible { outline: none; border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
+.input:disabled { background: transparent; border-style: dashed; color: var(--ink-2); }
+.input[aria-invalid='true'] { border-color: var(--bad); }
+select.input {
+  appearance: none; padding-right: 2rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+input[type='checkbox'] {
+  appearance: none; flex: none; width: 1.05rem; height: 1.05rem; margin: 0;
+  border: 1.5px solid var(--line-strong); border-radius: 3px; background: var(--surface);
+  display: inline-grid; place-content: center; cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+input[type='checkbox']::after {
+  content: ''; width: 0.55rem; height: 0.55rem; transform: scale(0);
+  clip-path: polygon(14% 44%, 0 60%, 40% 100%, 100% 22%, 86% 8%, 38% 70%);
+  background: var(--on-signal); transition: transform 0.15s var(--ease);
+}
+input[type='checkbox']:checked { background: var(--signal); border-color: var(--signal); }
+input[type='checkbox']:checked::after { transform: scale(1); }
+input[type='checkbox']:disabled { cursor: not-allowed; opacity: 0.6; }
+
+input[type='range'] { width: 100%; accent-color: var(--signal); cursor: pointer; }
+
+/* --- Chips conmutables --- */
+.chip {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.3rem 0.7rem; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--surface); font-size: 0.82rem; cursor: pointer; user-select: none;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.chip:hover { border-color: var(--ink-2); }
+.chip[aria-pressed='true'], .chip:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
+.chip:has(input:disabled) { cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

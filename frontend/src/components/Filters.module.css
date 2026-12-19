@@ -1,0 +1,22 @@
+.filters { display: grid; gap: 1.25rem; }
+
+.head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.6rem; border-bottom: 1px solid var(--ink); }
+.reset {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-size: 0.8rem; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong);
+}
+.reset:hover { color: var(--signal); text-decoration-color: var(--signal); }
+
+.search { position: relative; }
+.search svg { position: absolute; left: 0.75rem; top: 50%; translate: 0 -50%; color: var(--ink-3); pointer-events: none; }
+.search input { padding-left: 2.2rem; }
+
+.rangeLabel { display: flex; justify-content: space-between; align-items: baseline; }
+.rangeLabel output { font-size: 1rem; font-weight: 500; color: var(--signal); }
+
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+.group { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 0.55rem; }
+.group legend { padding: 0; margin-bottom: 0.55rem; }
+.hint { font-size: 0.75rem; color: var(--ink-3); margin-top: -0.35rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Radar de empleo</title>
+    <meta name="description" content="Ofertas de empleo puntuadas automáticamente contra un perfil técnico. Serverless en AWS con NestJS y React." />
+    <meta property="og:title" content="Radar de empleo" />
+    <meta property="og:description" content="Ofertas de empleo puntuadas cada 2 horas con AWS Lambda, DynamoDB y CloudFront." />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Tema guardado aplicado antes del primer pintado, para que no parpadee.
+      try {
+        const theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Este panel necesita JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

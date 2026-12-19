@@ -1,0 +1,51 @@
+.header {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in oklab, var(--paper) 82%, transparent);
+  backdrop-filter: blur(10px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; flex-wrap: wrap; padding-block: 0.6rem; }
+
+.brand { display: inline-flex; align-items: center; gap: 0.7rem; text-decoration: none; }
+.wordmark { font-family: var(--f-display); font-size: 1.5rem; line-height: 1; letter-spacing: -0.01em; }
+
+/* Marca: un radar diminuto con barrido continuo. */
+.mark {
+  position: relative; width: 1.9rem; height: 1.9rem; border-radius: 50%; overflow: hidden;
+  border: 1.5px solid var(--ink);
+  background: repeating-radial-gradient(circle, transparent 0 4px, var(--line-strong) 4px 5px);
+}
+.mark::before {
+  content: ''; position: absolute; inset: 0;
+  background: conic-gradient(from 0deg, transparent 0 290deg, color-mix(in oklab, var(--signal) 80%, transparent) 360deg);
+  animation: sweep 3.6s linear infinite;
+}
+.mark::after {
+  content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  top: 28%; left: 62%; background: var(--signal);
+}
+@keyframes sweep { to { transform: rotate(1turn); } }
+
+.controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+.segmented {
+  display: inline-flex; padding: 2px; gap: 2px;
+  border: 1px solid var(--line-strong); border-radius: calc(var(--radius) + 2px); background: var(--surface);
+}
+.segmented button {
+  display: inline-grid; place-items: center; min-width: 2rem; height: 1.8rem; padding: 0 0.45rem;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--ink-2);
+  font-size: 0.75rem; font-weight: 500; cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.segmented button:hover { color: var(--ink); }
+.segmented button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+
+.session { display: inline-flex; align-items: center; gap: 0.6rem; }
+.email { font-size: 0.78rem; color: var(--ink-2); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .email { display: none; }
+  .wordmark { font-size: 1.3rem; }
+}

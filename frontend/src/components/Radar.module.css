@@ -1,0 +1,41 @@
+.radar { margin: 0; display: grid; gap: 0.75rem; }
+
+.scope {
+  position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  border: 1px solid var(--ink);
+  background:
+    linear-gradient(var(--line) 0 0) center / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) center / 1px 100% no-repeat,
+    radial-gradient(circle, color-mix(in oklab, var(--signal) 9%, var(--surface)) 0, var(--surface) 70%);
+  box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px var(--line);
+}
+
+.ring {
+  position: absolute; left: 50%; top: 50%; aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; border: 1px dashed var(--line-strong);
+}
+.ringLabel {
+  position: absolute; top: 0; left: 50%; translate: -50% -50%;
+  padding: 0 0.25rem; font-size: 0.6rem; color: var(--ink-3); background: var(--surface);
+}
+
+.sweep {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 300deg, color-mix(in oklab, var(--signal) 28%, transparent) 358deg, color-mix(in oklab, var(--signal) 70%, transparent) 360deg);
+  animation: sweep 6s linear infinite;
+}
+@keyframes sweep { to { transform: rotate(1turn); } }
+
+.blip {
+  --tone: var(--ink-3);
+  position: absolute; width: 10px; height: 10px; padding: 0; translate: -50% -50%;
+  border-radius: 50%; border: 2px solid var(--surface); background: var(--tone); cursor: pointer;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  animation: appear 0.5s var(--ease) both;
+}
+.blip[data-tone='high'] { --tone: var(--signal); }
+.blip[data-tone='mid'] { --tone: var(--warn); }
+.blip:hover, .blip[data-active] { transform: scale(1.7); box-shadow: 0 0 0 4px color-mix(in oklab, var(--tone) 30%, transparent); z-index: 1; }
+@keyframes appear { from { scale: 0; opacity: 0; } }
+
+.caption { font-size: 0.7rem; color: var(--ink-3); text-align: center; letter-spacing: 0.02em; }
