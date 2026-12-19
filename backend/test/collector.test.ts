@@ -16,9 +16,9 @@ test('buildMessages agrupa en un mensaje, limita las ofertas y enlaza al panel',
   assert.match(buildMessages([makeScored(1)])[0], /^Radar de empleo: 1 oferta nueva/);
 
   const many = Array.from({ length: 35 }, (_, i) => makeScored(i));
-  const all = buildMessages(many, 'https://juanjosegl.github.io/radar-empleo/').join('\n');
+  const all = buildMessages(many, 'https://d2hm7z6t1rqhcq.cloudfront.net/').join('\n');
   assert.equal((all.match(/Ver oferta en Get on Board/g) ?? []).length, MAX_JOBS_PER_RUN);
-  assert.match(all, /Y 25 ofertas más con puntaje alto en <a href="https:\/\/juanjosegl\.github\.io\/radar-empleo\/">el panel<\/a>\./);
+  assert.match(all, /Y 25 ofertas más con puntaje alto en <a href="https:\/\/d2hm7z6t1rqhcq\.cloudfront\.net\/">el panel<\/a>\./);
   assert.match(buildMessages(many).join('\n'), /Y 25 ofertas más con puntaje alto\.$/);
 });
 
