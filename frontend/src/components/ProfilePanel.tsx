@@ -48,17 +48,24 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
   const watchedSkills = useWatch({ control, name: 'skills' });
 
   // Cuenta regresiva mientras el collector vuelve a puntuar; al terminar se recargan las ofertas.
+  // Se mide contra el reloj: Chrome frena los temporizadores encadenados en pestañas de fondo.
+  const rescoring = phase.kind === 'rescoring';
   useEffect(() => {
-    if (phase.kind !== 'rescoring') return;
-    if (phase.left > 0) {
-      const tick = setTimeout(() => setPhase({ kind: 'rescoring', left: phase.left - 1 }), 1000);
-      return () => clearTimeout(tick);
-    }
-    client
-      .refetchQueries({ queryKey: ['jobs'] }, { throwOnError: true })
-      .then(() => setPhase({ kind: 'done' }))
-      .catch(() => setPhase({ kind: 'error', message: 'profile.reloadError' }));
-  }, [phase, client]);
+    if (!rescoring) return;
+    const until = Date.now() + RESCORE_SECONDS * 1000;
+    const tick = setInterval(() => setPhase({ kind: 'rescoring', left: Math.max(0, Math.ceil((until - Date.now()) / 1000)) }), 1000);
+    const done = setTimeout(() => {
+      clearInterval(tick);
+      client
+        .refetchQueries({ queryKey: ['jobs'] }, { throwOnError: true })
+        .then(() => setPhase({ kind: 'done' }))
+        .catch(() => setPhase({ kind: 'error', message: 'profile.reloadError' }));
+    }, RESCORE_SECONDS * 1000);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(done);
+    };
+  }, [rescoring, client]);
 
   async function onSubmit(values: FormValues) {
     if (!session) return login();
