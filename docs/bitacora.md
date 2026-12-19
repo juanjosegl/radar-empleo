@@ -139,6 +139,7 @@ Notas para el README y para los posts de LinkedIn.
 - Tema claro, oscuro o según el sistema con `light-dark()` en cada token de color, y un script en `index.html` que aplica el tema guardado antes del primer pintado.
 - Diseño: papel cálido y un solo color de señal, serif editorial para titulares y mono para datos. El radar ubica cada oferta según su puntaje (más cerca del centro, mejor) y se ilumina al pasar sobre su tarjeta.
 - Fuentes desde npm (`@fontsource`), servidas desde CloudFront: sin peticiones a Google.
+- La pantalla de inicio de sesión de Cognito usa los colores del panel con `UserPoolUICustomizationAttachment`. Es la UI clásica, gratis en el plan Lite: solo admite unas pocas clases y propiedades (sin fuentes propias, bordes redondeados ni fondo de página). El login administrado con editor de marca exige el plan Essentials, así que se descartó por la regla de costo 0.
 - En S3, los assets con hash quedan en caché un año (`immutable`) y `index.html` se revalida siempre, así solo hace falta invalidar `index.html` en CloudFront.
 
 ### Cifras
