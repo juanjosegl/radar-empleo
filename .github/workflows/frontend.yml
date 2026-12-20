@@ -2,10 +2,10 @@ name: Frontend
 
 on:
   push:
-    # El panel importa los tipos del contrato de la API: si cambia, se vuelve a compilar.
-    paths: ['frontend/**', 'backend/src/contract.ts', 'backend/src/lib/score.ts', 'backend/src/lib/normalize.ts', '.github/workflows/frontend.yml']
+    # El panel importa el contrato de la API y código compartido del backend (puntaje, validación, embeddings).
+    paths: ['frontend/**', 'backend/src/contract.ts', 'backend/src/lib/**', '.github/workflows/frontend.yml']
   pull_request:
-    paths: ['frontend/**', 'backend/src/contract.ts', 'backend/src/lib/score.ts', 'backend/src/lib/normalize.ts', '.github/workflows/frontend.yml']
+    paths: ['frontend/**', 'backend/src/contract.ts', 'backend/src/lib/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 
 permissions:
