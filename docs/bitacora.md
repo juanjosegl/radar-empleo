@@ -163,3 +163,22 @@ Notas para el README y para los posts de LinkedIn.
 - `data/jobs.json`: 3 MB, 880 KB con gzip. Se descarga solo si el visitante usa su propio perfil.
 - Panel: 136 KB de JavaScript con gzip; pdf.js (133 KB) aparte, cargado bajo demanda.
 - 33 pruebas en el backend y 15 en el panel.
+
+## Hito 8 - Afinidad con IA entre el CV y las ofertas (2026-12-20)
+
+### Decisiones
+- Se descartaron un LLM por API (no es costo 0 y el CV saldría del navegador), Bedrock (fuera de las reglas del proyecto) y Gemini Nano en Chrome (solo escritorio con hardware potente). Se eligieron embeddings: un modelo pequeño que convierte texto en un vector de significado.
+- Modelo: `multilingual-e5-small` cuantizado (int8) con transformers.js. Es multilingüe porque casi todas las ofertas están en español. Pesa 118 MB, no unos 34 como se estimó al principio: el vocabulario multilingüe ocupa la mayor parte. Por eso en el navegador es opcional y la interfaz avisa el tamaño antes de descargar.
+- El vector de cada oferta lo calcula una Lambda aparte (embedder) que el collector invoca de forma asíncrona. Si falla, los avisos y el panel siguen igual, solo que sin afinidad. Solo calcula las ofertas nuevas y reutiliza las demás.
+- transformers.js y onnxruntime van en una capa de Lambda armada con un Makefile: se instalan solo los binarios de Linux arm64 y se quita la versión web de onnxruntime. Bajó de 450 MB a 71 MB. Como los imports ESM no buscan en `NODE_PATH`, la Lambda carga la librería por su ruta en `/opt`.
+- Se probaron dos textos por oferta: solo el título y el título más los primeros 600 caracteres. El segundo ordena mejor; el texto completo diluye el sentido.
+- La similitud de e5 cae en un rango estrecho que cambia con cada CV, así que los puntos son relativos: la mitad menos afín de las ofertas de las categorías elegidas suma 0 y el 5 % más afín suma +20. Va como un motivo más del desglose, así el puntaje sigue siendo explicable.
+- Los vectores se guardan en int8 (4 veces menos espacio) y en un archivo aparte, que el navegador solo pide si el visitante calculó la afinidad.
+
+### Cifras
+- Primera ejecución del embedder: 964 ofertas en 77 s, con 1 GB de memoria de los 2 GB asignados. Las siguientes reutilizan todo y tardan menos de 1 s, más unos segundos por cada oferta nueva.
+- Consumo estimado: unos 20.000 GB-segundos al mes, de los 400.000 gratis de Lambda.
+- `data/embeddings.json`: 312 KB con gzip.
+- En el navegador: modelo y runtime descargados y vector del CV calculado en unos 18 s la primera vez; después queda en caché.
+- Con tres CVs de prueba (datos, móvil y QA), la afinidad subió las ofertas que encajaban y bajó las que solo compartían palabras clave. Por ejemplo, para QA de automatización bajaron las de QA funcional en Dynamics 365.
+- 37 pruebas en el backend y 16 en el panel.

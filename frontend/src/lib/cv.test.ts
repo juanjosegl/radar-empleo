@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicJobsFile } from '../../../backend/src/contract.ts';
 import { DEFAULT_PROFILE } from '../../../backend/src/lib/score.ts';
+import { decodeVector, encodeVector } from '../../../backend/src/lib/embeddings.ts';
 import { docxText, profileFromCv, readCv } from './cv.ts';
 import { scorePublicJobs } from './mine.ts';
 
@@ -59,5 +60,21 @@ describe('scorePublicJobs', () => {
 
   it('marca como viejos los datos de más de 24 horas', () => {
     expect(scorePublicJobs({ ...file, updatedAt: '2020-01-01T00:00:00.000Z' }, DEFAULT_PROFILE).stale).toBe(true);
+  });
+
+  it('suma la afinidad con el CV como un motivo más, solo dentro de las categorías elegidas', () => {
+    const axis = (i: number) => Array.from({ length: 384 }, (_, d) => (d === i ? 1 : 0));
+    const many: PublicJobsFile = {
+      ...file,
+      jobs: Array.from({ length: 20 }, (_, i) => ({ ...file.jobs[0], id: `j${i}`, categories: [i === 19 ? 'design-ux' : 'programming'] })),
+    };
+    const vectors = Object.fromEntries(many.jobs.map((j, i) => [j.id, encodeVector(axis(i === 3 ? 0 : 1 + i))]));
+    const plain = scorePublicJobs(many, DEFAULT_PROFILE);
+    const result = scorePublicJobs(many, DEFAULT_PROFILE, { cv: decodeVector(encodeVector(axis(0))), vectors });
+    const top = result.jobs[0];
+    expect(top.id).toBe('j3');
+    expect(top.reasons.at(-1)).toBe('Afinidad con tu CV (+20)');
+    expect(top.score).toBe(Math.min(100, plain.jobs.find((j) => j.id === 'j3')!.score + 20));
+    expect(result.jobs.map((j) => j.id)).not.toContain('j19');
   });
 });

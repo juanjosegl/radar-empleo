@@ -40,6 +40,7 @@ flowchart LR
 - **Panel:** React 19 + TypeScript con Vite, TanStack Query para los datos, react-hook-form para el perfil y react-i18next para español e inglés. Los tipos de las respuestas se importan del contrato de la API, así un cambio en el backend rompe la compilación del panel en vez de romperlo en producción. Se sirve desde un bucket S3 privado a través de CloudFront con Origin Access Control. El inicio de sesión usa código de autorización con PKCE, sin SDK.
 - **Perfil editable:** tecnologías y su peso, umbral, categorías y países viven en DynamoDB. Al guardarlos, la API vuelve a ejecutar el collector y el panel se actualiza en segundos.
 - **Tu propio CV:** el collector también publica en S3 (`data/jobs.json`) todas las ofertas activas con su texto. Un visitante carga su CV en PDF, DOCX o TXT; el panel lo lee en el navegador, detecta tecnologías, categorías, países y nivel de inglés, y puntúa las ofertas con el mismo motor de la Lambda (`backend/src/lib/score.ts`). El CV nunca se sube y el perfil queda solo en ese navegador. Los avisos de Telegram siguen siendo solo del dueño.
+- **Afinidad con IA:** una Lambda aparte (embedder) calcula con `multilingual-e5-small` el vector de significado de cada oferta nueva y lo publica en `data/embeddings.json`. Si el visitante lo pide, su navegador descarga el mismo modelo (118 MB, una sola vez), calcula el vector del CV y lo compara con cada oferta. La afinidad suma hasta 20 puntos y aparece en el desglose como un motivo más. Del CV solo se guarda ese vector, en el navegador.
 - **Observabilidad:** logs con retención de 7 días y una alarma por Lambda que avisa por correo si hay errores.
 - **Infraestructura como código:** todo con AWS SAM (CloudFormation). Fuera de las plantillas solo quedan los parámetros de SSM y el presupuesto de AWS Budgets.
 - **CI/CD:** GitHub Actions prueba cada push y despliega desde `main` con OIDC: no hay claves de AWS guardadas en GitHub.
@@ -68,7 +69,7 @@ Servicios descartados por cobrar por hora o por uso fuera de la capa gratuita: E
 - Bucket del panel privado: solo CloudFront puede leerlo. HTTPS obligatorio y cabeceras de seguridad (HSTS, `X-Frame-Options`, `nosniff`).
 - Cognito sin registro público; solo el administrador crea usuarios.
 - El perfil que llega del panel se valida campo por campo y las palabras clave se escapan antes de armar expresiones regulares.
-- El CV se procesa en el navegador (pdf.js y fflate, cargados solo al subir un archivo): no hay endpoint que reciba archivos ni datos personales.
+- El CV se procesa en el navegador (pdf.js y fflate, cargados solo al subir un archivo): no hay endpoint que reciba archivos ni datos personales. La afinidad con IA, opcional, descarga el modelo desde Hugging Face y el runtime de onnxruntime desde jsDelivr; el CV tampoco sale del equipo.
 - El panel no usa `dangerouslySetInnerHTML`: React escapa todo lo que pinta, así un título de oferta no puede inyectar código. Las fuentes se sirven desde el propio dominio, sin peticiones a terceros.
 - CORS limitado al dominio del panel.
 
@@ -79,7 +80,7 @@ Requiere Node 24.
 ```bash
 cd backend
 npm ci
-npm test          # 33 pruebas: normalización, puntuación, mensajes, validación y e2e de la API NestJS
+npm test          # 37 pruebas: normalización, puntuación, mensajes, validación y e2e de la API NestJS
 npm run typecheck
 npm run local     # consulta Get on Board e imprime las ofertas que superan el umbral
 npm run deploy    # sam build + sam deploy (requiere aws login)

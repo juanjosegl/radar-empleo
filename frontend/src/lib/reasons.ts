@@ -12,6 +12,7 @@ const PATTERNS: [RegExp, string, ...string[]][] = [
   [/^Remota dentro de un país$/, 'reason.remoteLocal'],
   [/^Abierta a tu país o a LATAM$/, 'reason.openRegion'],
   [/^Presencial o híbrida en (.+)$/, 'reason.onsite', 'places'],
+  [/^Afinidad con tu CV$/, 'reason.affinity'],
 ];
 
 export function parseReason(text: string): Reason {

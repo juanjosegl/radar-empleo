@@ -12,6 +12,20 @@
 .cvHint { max-width: 24ch; font-size: 0.76rem; color: var(--ink-3); }
 .cvResult { grid-column: 1 / -1; font-size: 0.88rem; color: var(--ink-2); }
 .cvResult:empty { display: none; }
+/* Afinidad con IA: opcional, con el costo de la descarga a la vista. */
+.ai {
+  grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.9rem; align-items: center;
+  padding-top: 1rem; border-top: 1px dashed var(--line-strong);
+}
+.aiBadge {
+  display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  border: 1px solid var(--signal); color: var(--signal); font-size: 0.7rem; letter-spacing: 0.06em;
+}
+.aiCopy { display: grid; gap: 0.25rem; min-width: 0; }
+.aiTitle { font-weight: 600; font-size: 0.92rem; }
+.aiText { font-size: 0.84rem; color: var(--ink-2); }
+.aiBar { display: block; height: 3px; margin-top: 0.3rem; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.aiBar > span { display: block; height: 100%; background: var(--signal); transform-origin: left; transition: transform 0.3s var(--ease); }
 .found { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
 .found li { padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--sunken); font-family: var(--f-mono); font-size: 0.74rem; color: var(--ink); }
 
@@ -63,6 +77,8 @@
   .section { grid-template-columns: 1fr; }
   .intro { grid-template-columns: 1fr; }
   .cv { justify-items: start; text-align: left; }
+  .ai { grid-template-columns: auto minmax(0, 1fr); }
+  .ai > button { grid-column: 2; justify-self: start; }
   .saveInner { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
   .saveInner > .status { grid-column: 1; }
 }

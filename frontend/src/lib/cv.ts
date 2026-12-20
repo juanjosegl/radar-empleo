@@ -162,3 +162,22 @@ export function profileFromCv(text: string, base: Profile): CvResult {
     },
   };
 }
+
+// Afinidad con IA: el modelo de embeddings corre en el navegador (onnxruntime con WebAssembly).
+// Se carga solo si el visitante lo pide; el navegador lo guarda en caché para las siguientes visitas.
+export const EMBEDDING_DOWNLOAD_MB = 118;
+
+export async function embedCv(text: string, onProgress: (percent: number) => void): Promise<string> {
+  const [{ pipeline }, { EMBEDDING_MODEL, encodeVector, queryText }] = await Promise.all([
+    import('@huggingface/transformers'),
+    import('../../../backend/src/lib/embeddings.ts'),
+  ]);
+  const extractor = await pipeline('feature-extraction', EMBEDDING_MODEL, {
+    dtype: 'q8',
+    progress_callback: (event: { status: string; progress?: number; file?: string }) => {
+      if (event.status === 'progress' && event.file?.endsWith('.onnx') && event.progress !== undefined) onProgress(Math.round(event.progress));
+    },
+  });
+  const output = await extractor(queryText(text), { pooling: 'mean', normalize: true });
+  return encodeVector(output.data as Float32Array);
+}

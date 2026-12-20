@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useJobs, useSettings } from '../lib/api.ts';
 import { currentSession, handleCallback, type Session } from '../lib/auth.ts';
-import { scorePublicJobs, setMyProfile, useMyProfile, usePublicJobs } from '../lib/mine.ts';
+import { scorePublicJobs, setMyProfile, useMyCvVector, useMyProfile, usePublicEmbeddings, usePublicJobs } from '../lib/mine.ts';
 import styles from './App.module.css';
 import { Footer } from './Footer.tsx';
 import { Header } from './Header.tsx';
@@ -22,8 +22,14 @@ export function App() {
   // Con sesión manda el perfil del radar (DynamoDB). Sin sesión, el visitante puede usar el suyo.
   const mine = useMyProfile();
   const own = !session && mine ? mine : null;
+  const cvVector = useMyCvVector();
   const publicJobs = usePublicJobs(Boolean(own));
-  const scored = useMemo(() => (own && publicJobs.data ? scorePublicJobs(publicJobs.data, own) : undefined), [own, publicJobs.data]);
+  const embeddings = usePublicEmbeddings(Boolean(own && cvVector));
+  const aiActive = Boolean(own && cvVector && embeddings.data);
+  const scored = useMemo(() => {
+    if (!own || !publicJobs.data) return undefined;
+    return scorePublicJobs(publicJobs.data, own, cvVector && embeddings.data ? { cv: cvVector, vectors: embeddings.data.vectors } : undefined);
+  }, [own, publicJobs.data, cvVector, embeddings.data]);
   const jobs: JobsQuery = own
     ? { data: scored, isPending: publicJobs.isPending, isError: publicJobs.isError, isSuccess: Boolean(scored), refetch: publicJobs.refetch }
     : authorJobs;
@@ -56,7 +62,7 @@ export function App() {
             {!session && (
               <p className={styles.lens}>
                 <span className={styles.lensDot} data-own={own ? true : undefined} aria-hidden="true" />
-                <span>{t(own ? 'lens.mine' : 'lens.author')}</span>
+                <span>{t(own ? (aiActive ? 'lens.mineAi' : 'lens.mine') : 'lens.author')}</span>
                 {own ? (
                   <button type="button" className="link-button" onClick={() => setMyProfile(null)}>
                     {t('lens.backToAuthor')}
@@ -71,7 +77,7 @@ export function App() {
             <JobsPanel query={jobs} />
           </section>
           <section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden={tab !== 'profile'} className={styles.panel}>
-            <ProfilePanel query={settings} session={session} mine={mine} onApplied={() => setTab('jobs')} />
+            <ProfilePanel query={settings} session={session} mine={mine} hasCvVector={Boolean(cvVector)} onApplied={() => setTab('jobs')} />
           </section>
         </div>
       </main>
