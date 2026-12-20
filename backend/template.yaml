@@ -65,11 +65,14 @@ Resources:
           TELEGRAM_TOKEN_PARAM: /radar-empleo/telegram-token
           TELEGRAM_CHAT_ID_PARAM: /radar-empleo/telegram-chat-id
           SITE_BUCKET: !Ref SiteBucket
+          EMBEDDER_FUNCTION: !Ref EmbedderFunction
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref JobsTable
         - SSMParameterReadPolicy:
             ParameterName: radar-empleo/*
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EmbedderFunction
         # Solo puede escribir el archivo público de ofertas, no el resto del panel.
         - Statement:
             - Effect: Allow
@@ -158,6 +161,66 @@ Resources:
         .legalText-customizable { color: #7a7569; font-size: 12px; }
         .passwordCheck-notValid-customizable { color: #a3261b; }
         .passwordCheck-valid-customizable { color: #1d6b45; }
+
+  # --- Embedder: vector de significado de cada oferta nueva, para la afinidad con el CV del visitante ---
+
+  TransformersLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: radar-empleo-transformers
+      Description: transformers.js y onnxruntime para Linux arm64.
+      ContentUri: layers/transformers
+      CompatibleRuntimes: [nodejs24.x]
+      CompatibleArchitectures: [arm64]
+    Metadata:
+      BuildMethod: makefile
+
+  EmbedderLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/radar-empleo-embedder
+      RetentionInDays: 7
+
+  EmbedderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-empleo-embedder
+      Description: Calcula con multilingual-e5-small el vector de las ofertas nuevas y lo publica para el panel.
+      CodeUri: .
+      Handler: index.handler
+      # El modelo cuantizado usa cerca de 1,5 GB; con 2 GB tambien hay mas CPU. Lo invoca el collector al terminar.
+      MemorySize: 2048
+      Timeout: 300
+      Layers: [!Ref TransformersLayer]
+      LoggingConfig:
+        LogGroup: !Ref EmbedderLogGroup
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          SITE_BUCKET: !Ref SiteBucket
+          TRANSFORMERS_MODULE: /opt/nodejs/node_modules/@huggingface/transformers/dist/transformers.node.mjs
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub ${SiteBucket.Arn}/data/*
+            # Sin ListBucket, S3 responde 403 en vez de NoSuchKey cuando el archivo aun no existe.
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Format: esm
+        Target: es2024
+        Minify: true
+        EntryPoints:
+          - src/functions/embedder/index.ts
+        OutExtension:
+          - .js=.mjs
+        External:
+          - '@aws-sdk/*'
 
   # --- Panel web: bucket privado servido solo a traves de CloudFront (OAC) ---
 

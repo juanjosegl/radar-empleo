@@ -1,3 +1,4 @@
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { ALL_CATEGORIES, fetchCategoryJobs } from '../../lib/getonbrd.ts';
 import { mergeByCategory, normalize, type Job } from '../../lib/normalize.ts';
 import { buildPublicFile, publishJobs } from '../../lib/publish.ts';
@@ -30,6 +31,12 @@ export async function handler() {
   const snapshot = buildSnapshot(jobs, now);
   await saveSnapshot(snapshot);
   await publishJobs(buildPublicFile(all, now));
+  // El embedder corre aparte: si falla, los avisos y el panel siguen funcionando sin afinidad.
+  if (process.env.EMBEDDER_FUNCTION) {
+    await new LambdaClient({})
+      .send(new InvokeCommand({ FunctionName: process.env.EMBEDDER_FUNCTION, InvocationType: 'Event' }))
+      .catch((error: unknown) => console.error('No se pudo invocar el embedder', error));
+  }
 
   const summary = { received: all.length, inProfile: jobs.length, new: fresh.length, notified: matches.length, inPanel: snapshot.jobs.length, durationMs: Date.now() - started };
   console.log(JSON.stringify(summary));
