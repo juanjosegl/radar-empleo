@@ -87,6 +87,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .btn-ghost:hover:not(:disabled) { background: var(--sunken); color: var(--ink); border-color: var(--ink); }
 .btn-small { min-height: 2rem; padding: 0.3rem 0.7rem; font-size: 0.82rem; }
+.link-button {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px;
+}
+.link-button:hover { color: var(--signal); }
 
 /* --- Campos --- */
 .field { display: grid; gap: 0.4rem; min-width: 0; }
@@ -128,14 +133,15 @@ input[type='range'] { width: 100%; accent-color: var(--signal); cursor: pointer;
 
 /* --- Chips conmutables --- */
 .chip {
-  display: inline-flex; align-items: center; gap: 0.4rem;
+  position: relative; display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.3rem 0.7rem; border-radius: 999px; border: 1px solid var(--line-strong);
   background: var(--surface); font-size: 0.82rem; cursor: pointer; user-select: none;
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 .chip:hover { border-color: var(--ink-2); }
 .chip[aria-pressed='true'], .chip:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.chip input { position: absolute; opacity: 0; pointer-events: none; }
+/* La casilla queda oculta pero accesible; :disabled no debe volver a mostrarla sobre el texto. */
+.chip input[type='checkbox'], .chip input[type='checkbox']:disabled { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; }
 .chip:has(input:disabled) { cursor: default; }
 

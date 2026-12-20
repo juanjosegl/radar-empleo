@@ -46,10 +46,9 @@ export const SearchIcon = () => (
     <path d="m20 20-4.2-4.2" />
   </Icon>
 );
-export const LockIcon = () => (
+export const UploadIcon = () => (
   <Icon>
-    <rect x="4.5" y="10.5" width="15" height="10" rx="1.5" />
-    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4" />
   </Icon>
 );
 export const PlusIcon = () => (

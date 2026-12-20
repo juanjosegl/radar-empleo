@@ -1,20 +1,23 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { type ChangeEvent, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { SettingsResponse } from '../../../backend/src/contract.ts';
-import { ApiError, useSaveProfile } from '../lib/api.ts';
+import { validateProfile } from '../../../backend/src/lib/validate.ts';
+import { ApiError, useSaveProfile, type Profile } from '../lib/api.ts';
 import { login, type Session } from '../lib/auth.ts';
+import { profileFromCv, readCv } from '../lib/cv.ts';
+import { setMyProfile } from '../lib/mine.ts';
 import { fromForm, toForm, type ProfileForm as FormValues } from '../lib/profile.ts';
-import { CloseIcon, LockIcon, PlusIcon } from './icons.tsx';
+import { CloseIcon, PlusIcon, UploadIcon } from './icons.tsx';
 import styles from './ProfilePanel.module.css';
 
 // El collector tarda menos de un minuto y la API guarda el snapshot en caché otro minuto.
 const RESCORE_SECONDS = 65;
 
-type Props = { query: UseQueryResult<SettingsResponse>; session: Session | null };
+type Props = { query: UseQueryResult<SettingsResponse>; session: Session | null; mine?: Profile | null; onApplied?: () => void };
 
-export function ProfilePanel({ query, session }: Props) {
+export function ProfilePanel({ query, session, mine = null, onApplied }: Props) {
   const { t } = useTranslation();
   if (query.isPending) return <div className={styles.loading} aria-hidden="true" />;
   if (query.isError)
@@ -23,16 +26,28 @@ export function ProfilePanel({ query, session }: Props) {
         {t('jobs.error')}
       </p>
     );
-  return <ProfileForm settings={query.data} session={session} />;
+  // La clave reinicia el formulario cuando cambia de quién es el perfil (dueño, visitante o autor).
+  const source = session ? 'owner' : mine ? 'mine' : 'author';
+  return <ProfileForm key={source} settings={query.data} session={session} mine={mine} onApplied={onApplied} />;
 }
 
 type Phase =
-  { kind: 'idle' } | { kind: 'rescoring'; left: number } | { kind: 'done' } | { kind: 'error'; message: 'profile.saveError' | 'profile.reloadError' };
+  | { kind: 'idle' }
+  | { kind: 'rescoring'; left: number }
+  | { kind: 'done' }
+  | { kind: 'applied' }
+  | { kind: 'error'; message: 'profile.saveError' | 'profile.reloadError' };
 
-function ProfileForm({ settings, session }: { settings: SettingsResponse; session: Session | null }) {
+type CvState = { kind: 'idle' } | { kind: 'reading' } | { kind: 'found'; skills: string[] } | { kind: 'error'; message: string };
+
+type FormProps = { settings: SettingsResponse; session: Session | null; mine: Profile | null; onApplied?: () => void };
+
+function ProfileForm({ settings, session, mine, onApplied }: FormProps) {
   const { t } = useTranslation();
-  const editable = Boolean(session);
+  const owner = Boolean(session);
   const client = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [cv, setCv] = useState<CvState>({ kind: 'idle' });
   const save = useSaveProfile(session?.access);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [serverErrors, setServerErrors] = useState<string[]>([]);
@@ -42,8 +57,9 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
     control,
     handleSubmit,
     reset,
+    getValues,
     formState: { errors, isDirty },
-  } = useForm<FormValues>({ defaultValues: toForm(settings.profile) });
+  } = useForm<FormValues>({ defaultValues: toForm(owner ? settings.profile : (mine ?? settings.profile)) });
   const skills = useFieldArray({ control, name: 'skills' });
   const watchedSkills = useWatch({ control, name: 'skills' });
 
@@ -67,9 +83,36 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
     };
   }, [rescoring, client]);
 
+  // Un visitante guarda su perfil en el navegador y las ofertas se puntúan ahí mismo, sin esperar al collector.
+  function applyLocally(values: FormValues) {
+    const result = validateProfile(fromForm(values));
+    if ('errors' in result) return setServerErrors(result.errors);
+    setMyProfile(result.profile);
+    reset(toForm(result.profile));
+    setPhase({ kind: 'applied' });
+    onApplied?.();
+  }
+
+  async function onCv(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setCv({ kind: 'reading' });
+    try {
+      const { profile, found } = profileFromCv(await readCv(file), fromForm(getValues()));
+      if (!found.length) return setCv({ kind: 'error', message: 'cv.nothing' });
+      // keepDefaultValues: el formulario queda con cambios sin guardar y la persona revisa antes de aplicar.
+      reset(toForm(profile), { keepDefaultValues: true });
+      setPhase({ kind: 'idle' });
+      setCv({ kind: 'found', skills: found });
+    } catch (error) {
+      setCv({ kind: 'error', message: error instanceof Error && error.message === 'cv.unsupported' ? 'cv.unsupported' : 'cv.unreadable' });
+    }
+  }
+
   async function onSubmit(values: FormValues) {
-    if (!session) return login();
     setServerErrors([]);
+    if (!session) return applyLocally(values);
     try {
       const { profile } = await save.mutateAsync(fromForm(values));
       reset(toForm(profile));
@@ -94,6 +137,8 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
       ? t('profile.rescoring', { seconds: phase.left })
       : phase.kind === 'done'
         ? t('profile.done')
+        : phase.kind === 'applied'
+          ? t('profile.applied')
         : phase.kind === 'error'
           ? t(phase.message)
           : save.isPending
@@ -104,17 +149,39 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
 
   return (
     <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-      <div className={styles.banner} data-editable={editable || undefined}>
-        {!editable && <LockIcon />}
-        <p>{t(editable ? 'profile.editable' : 'profile.readOnly')}</p>
-        {!editable && (
-          <button type="button" className="btn btn-small" onClick={login}>
-            {t('profile.loginToEdit')}
+      <div className={styles.intro}>
+        <div className={styles.introCopy}>
+          <p className={`${styles.introKicker} mono`}>{t(owner ? 'profile.kickerOwner' : mine ? 'profile.kickerMine' : 'profile.kickerAuthor')}</p>
+          <p className={styles.introText}>{t(owner ? 'profile.introOwner' : mine ? 'profile.introMine' : 'profile.introAuthor')}</p>
+        </div>
+        <div className={styles.cv}>
+          <input ref={fileInput} type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onCv} />
+          <button type="button" className="btn" disabled={cv.kind === 'reading'} onClick={() => fileInput.current?.click()}>
+            <UploadIcon /> {t(cv.kind === 'reading' ? 'cv.reading' : 'cv.upload')}
           </button>
-        )}
+          <p className={styles.cvHint}>{t('cv.hint')}</p>
+          {!owner && mine && (
+            <button type="button" className="link-button" onClick={() => setMyProfile(null)}>
+              {t('lens.backToAuthor')}
+            </button>
+          )}
+        </div>
+        <div className={styles.cvResult} role="status" aria-live="polite">
+          {cv.kind === 'found' && (
+            <>
+              <p>{t('cv.found', { count: cv.skills.length })}</p>
+              <ul className={styles.found}>
+                {cv.skills.map((skill) => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {cv.kind === 'error' && <p className={styles.error}>{t(cv.message)}</p>}
+        </div>
       </div>
 
-      <fieldset disabled={!editable} className={styles.sections}>
+      <div className={styles.sections}>
         <Section index="01" title={t('profile.skills')} help={t('profile.skillsHelp')}>
           <div className={styles.skills} role="table" aria-label={t('profile.skills')}>
             <div className={`${styles.skillRow} ${styles.skillHead}`} role="row">
@@ -161,32 +228,28 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
                     />
                   </span>
                   <span role="cell">
-                    {editable && (
-                      <button
-                        type="button"
-                        className={styles.remove}
-                        aria-label={t('profile.remove', { name: watchedSkills?.[i]?.name || i + 1 })}
-                        onClick={() => skills.remove(i)}
-                      >
-                        <CloseIcon />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={styles.remove}
+                      aria-label={t('profile.remove', { name: watchedSkills?.[i]?.name || i + 1 })}
+                      onClick={() => skills.remove(i)}
+                    >
+                      <CloseIcon />
+                    </button>
                   </span>
                 </div>
               );
             })}
           </div>
-          {editable && (
-            <button type="button" className={`btn btn-ghost btn-small ${styles.add}`} onClick={() => skills.append({ name: '', keywords: '', points: 5 })}>
-              <PlusIcon /> {t('profile.addSkill')}
-            </button>
-          )}
+          <button type="button" className={`btn btn-ghost btn-small ${styles.add}`} onClick={() => skills.append({ name: '', keywords: '', points: 5 })}>
+            <PlusIcon /> {t('profile.addSkill')}
+          </button>
         </Section>
 
-        <Section index="02" title={t('profile.alerts')} help={t('profile.alertsHelp')}>
+        <Section index="02" title={t(owner ? 'profile.alerts' : 'profile.alertsLocal')} help={t(owner ? 'profile.alertsHelp' : 'profile.alertsHelpLocal')}>
           <div className={styles.alerts}>
             <label className="field">
-              <span>{t('profile.threshold')}</span>
+              <span>{t(owner ? 'profile.threshold' : 'profile.thresholdLocal')}</span>
               <input className="input mono" type="number" aria-invalid={Boolean(errors.threshold)} {...register('threshold', range(0, 100))} />
               {errors.threshold && <small className={styles.error}>{errors.threshold.message}</small>}
             </label>
@@ -202,7 +265,7 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
           </div>
         </Section>
 
-        <Section index="03" title={t('profile.categories')} help={t('profile.categoriesHelp')}>
+        <Section index="03" title={t('profile.categories')} help={t(owner ? 'profile.categoriesHelp' : 'profile.categoriesHelpLocal')}>
           <div className={styles.categories}>
             {Object.entries(settings.categories).map(([slug, name]) => (
               <label key={slug} className="chip">
@@ -213,10 +276,9 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
           </div>
           {errors.categories && <small className={styles.error}>{errors.categories.message}</small>}
         </Section>
-      </fieldset>
+      </div>
 
-      {editable && (
-        <div className={styles.saveBar}>
+      <div className={styles.saveBar}>
           {phase.kind === 'rescoring' && <span className={styles.progress} style={{ animationDuration: `${RESCORE_SECONDS}s` }} aria-hidden="true" />}
           <div className={styles.saveInner}>
             <div role="status" aria-live="polite" className={styles.status}>
@@ -229,12 +291,11 @@ function ProfileForm({ settings, session }: { settings: SettingsResponse; sessio
                 </ul>
               )}
             </div>
-            <button type="submit" className="btn" disabled={busy || !isDirty}>
-              {t('profile.save')}
+            <button type="submit" className="btn" disabled={busy || (!isDirty && (owner || Boolean(mine)))}>
+              {t(owner ? 'profile.save' : 'profile.apply')}
             </button>
           </div>
-        </div>
-      )}
+      </div>
     </form>
   );
 }

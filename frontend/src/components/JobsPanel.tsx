@@ -8,7 +8,10 @@ import { JobCard } from './JobCard.tsx';
 import styles from './JobsPanel.module.css';
 import { Radar } from './Radar.tsx';
 
-export function JobsPanel({ query }: { query: UseQueryResult<JobsResponse> }) {
+// Las ofertas pueden venir de la API (perfil del autor) o puntuadas en el navegador (perfil del visitante).
+export type JobsQuery = Pick<UseQueryResult<JobsResponse>, 'data' | 'isPending' | 'isError' | 'isSuccess'> & { refetch: () => unknown };
+
+export function JobsPanel({ query }: { query: JobsQuery }) {
   const { t } = useTranslation();
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -49,7 +52,7 @@ export function JobsPanel({ query }: { query: UseQueryResult<JobsResponse> }) {
 
         {query.data?.stale && <p className={styles.notice}>{t('jobs.stale')}</p>}
 
-        {query.isSuccess && !query.data.stale && (
+        {query.isSuccess && query.data && !query.data.stale && (
           <ul className={styles.list}>
             {shown.map((job, i) => (
               <JobCard key={job.id} job={job} index={i} active={hovered === job.id} onHover={setHovered} />

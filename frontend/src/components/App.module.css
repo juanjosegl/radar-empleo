@@ -5,3 +5,11 @@
   margin-top: 1.5rem; padding: 0.75rem 1rem; border-radius: var(--radius);
   border: 1px solid var(--bad); color: var(--bad); background: color-mix(in oklab, var(--bad) 8%, transparent);
 }
+
+/* De quién es el perfil con el que se puntúan las ofertas que se ven. */
+.lens {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  margin-bottom: 1.5rem; font-size: 0.88rem; color: var(--ink-2);
+}
+.lensDot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ink-3, var(--line-strong)); flex: none; }
+.lensDot[data-own] { background: var(--signal); }

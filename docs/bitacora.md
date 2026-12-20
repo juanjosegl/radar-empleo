@@ -146,3 +146,20 @@ Notas para el README y para los posts de LinkedIn.
 - Lambda de la API empaquetada: 5,9 KB antes, 1,5 MB con NestJS y Express (minificado). En local la app Nest arranca en unos 70 ms.
 - Panel: 128 KB de JavaScript con gzip y 7 KB de CSS.
 - 32 pruebas en el backend (7 nuevas e2e de la API) y 8 en el panel.
+
+## Hito 7 - Cualquiera puede usar el radar con su CV (2026-12-20)
+
+### Decisiones
+- El collector recorre las 18 categorías de Get on Board y publica todas las ofertas activas, con su texto, en `data/jobs.json` dentro del bucket del panel. CloudFront lo sirve con 5 minutos de caché. La Lambda solo tiene permiso `s3:PutObject` sobre `data/*`, y el despliegue del panel excluye esa carpeta del `sync --delete`.
+- El perfil del dueño y sus avisos no cambian: el collector filtra por sus categorías antes de puntuar y avisar.
+- Los visitantes puntúan en el navegador con el mismo `score.ts` de la Lambda, importado directo desde el backend. Un solo motor de puntaje, dos lugares de ejecución: no hay forma de que el panel y Telegram den números distintos para el mismo perfil.
+- El CV se lee en el navegador: pdf.js para PDF y fflate para descomprimir el DOCX. Ambos se cargan solo al subir un archivo. Nada se envía a un servidor, así que no hay datos personales que guardar ni proteger en AWS, y el costo sigue en 0.
+- La detección es por reglas, no por IA: un catálogo de unas 50 tecnologías con sus palabras clave y su categoría. Lo que más se repite en el CV vale 10 puntos y el resto 5. Se descartaron palabras ambiguas en español (go, c, r, usa) porque daban falsos positivos.
+- El perfil del visitante vive en `localStorage` y se valida con el mismo `validateProfile` de la API.
+- Arreglo de diseño: en modo solo lectura las casillas ocultas de los chips de categorías volvían a verse encima del texto, porque `input:disabled` tenía más especificidad que la regla que las ocultaba.
+
+### Cifras
+- 964 ofertas activas en todas las categorías (478 en las del dueño). El collector tarda unos 12 s.
+- `data/jobs.json`: 3 MB, 880 KB con gzip. Se descarga solo si el visitante usa su propio perfil.
+- Panel: 136 KB de JavaScript con gzip; pdf.js (133 KB) aparte, cargado bajo demanda.
+- 33 pruebas en el backend y 15 en el panel.

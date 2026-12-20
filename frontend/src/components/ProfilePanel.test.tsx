@@ -47,3 +47,27 @@ describe('ProfilePanel', () => {
     expect(screen.getByText('Listo: las ofertas ya están puntuadas con el perfil nuevo.')).toBeInTheDocument();
   });
 });
+
+describe('ProfilePanel sin sesión', () => {
+  afterEach(() => localStorage.clear());
+
+  it('aplica el perfil en el navegador, sin llamar a la API', async () => {
+    await i18n.changeLanguage('es');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const onApplied = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfilePanel query={query} session={null} onApplied={onApplied} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText('Perfil del autor')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Puntaje para destacar una oferta'), { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Puntuar ofertas con este perfil' }));
+
+    await vi.waitFor(() => expect(onApplied).toHaveBeenCalled());
+    expect(JSON.parse(localStorage.getItem('radar.profile') ?? '{}').threshold).toBe(70);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
