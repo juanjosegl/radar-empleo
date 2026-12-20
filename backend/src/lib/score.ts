@@ -42,10 +42,10 @@ const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 
 // Límites de palabra con Unicode: \b de JavaScript no entiende tildes ni ñ.
 // Las palabras clave vienen del panel: se escapan para que nunca se interpreten como expresión regular.
-const anyWord = (words: string[]) =>
+export const anyWord = (words: string[]) =>
   new RegExp(`(?<![\\p{L}\\d])(?:${words.map(escapeRegex).join('|')})(?![\\p{L}\\d])`, 'iu');
 
-const ADVANCED_ENGLISH = [
+export const ADVANCED_ENGLISH = [
   /ingl[eé]s[^.;]{0,40}?(\b(b2|c1|c2)\b|avanzado|fluido|fluidez|intermedio[\s-]+avanzado|nativo)/iu,
   /(\b(b2|c1|c2)\b|avanzado|fluido)[^.;]{0,15}?ingl[eé]s/iu,
   /english[^.;]{0,40}?(\b(b2|c1|c2)\b|advanced|fluent|fluency|proficien|upper[\s-]intermediate|native)/iu,

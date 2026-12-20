@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeById, normalize, stripHtml, type RawJob } from '../src/lib/normalize.ts';
+import { dedupeById, mergeByCategory, normalize, stripHtml, type RawJob } from '../src/lib/normalize.ts';
 
 // Oferta sintética con la misma forma que devuelve la API de Get on Board.
 const raw: RawJob = {
@@ -53,4 +53,21 @@ test('dedupeById elimina ofertas repetidas entre categorías', () => {
   const job = normalize(raw);
   const other = { ...job, id: 'otra' };
   assert.deepEqual(dedupeById([job, other, { ...job }]).map((j) => j.id), [job.id, 'otra']);
+});
+
+test('mergeByCategory guarda cada oferta una vez con todas sus categorías', () => {
+  const job = (id: string) => ({ ...normalize(raw), id });
+  const merged = mergeByCategory([
+    { category: 'programming', job: job('a') },
+    { category: 'sysadmin-devops-qa', job: job('a') },
+    { category: 'programming', job: job('a') },
+    { category: 'design-ux', job: job('b') },
+  ]);
+  assert.deepEqual(
+    merged.map((j) => [j.id, j.categories]),
+    [
+      ['a', ['programming', 'sysadmin-devops-qa']],
+      ['b', ['design-ux']],
+    ],
+  );
 });

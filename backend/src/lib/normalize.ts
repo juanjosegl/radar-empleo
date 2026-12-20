@@ -69,3 +69,17 @@ export function normalize(raw: RawJob): Job {
 export function dedupeById(jobs: Job[]): Job[] {
   return [...new Map(jobs.map((job) => [job.id, job])).values()];
 }
+
+// Oferta publicada para el panel público: incluye el texto completo y las categorías donde aparece.
+export type PublicJob = Job & { categories: string[] };
+
+// Una oferta puede venir en varias categorías: se guarda una vez con todas ellas.
+export function mergeByCategory(entries: { category: string; job: Job }[]): PublicJob[] {
+  const byId = new Map<string, PublicJob>();
+  for (const { category, job } of entries) {
+    const seen = byId.get(job.id);
+    if (seen) seen.categories.includes(category) || seen.categories.push(category);
+    else byId.set(job.id, { ...job, categories: [category] });
+  }
+  return [...byId.values()];
+}

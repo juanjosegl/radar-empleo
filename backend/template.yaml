@@ -50,7 +50,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: radar-empleo-collector
-      Description: Consulta Get on Board, puntua las ofertas nuevas y avisa por Telegram.
+      Description: Consulta Get on Board, puntua las ofertas nuevas, avisa por Telegram y publica las ofertas para el panel.
       CodeUri: .
       Handler: index.handler
       LoggingConfig:
@@ -64,11 +64,17 @@ Resources:
           PANEL_URL: !Sub https://${SiteDistribution.DomainName}/
           TELEGRAM_TOKEN_PARAM: /radar-empleo/telegram-token
           TELEGRAM_CHAT_ID_PARAM: /radar-empleo/telegram-chat-id
+          SITE_BUCKET: !Ref SiteBucket
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref JobsTable
         - SSMParameterReadPolicy:
             ParameterName: radar-empleo/*
+        # Solo puede escribir el archivo público de ofertas, no el resto del panel.
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub ${SiteBucket.Arn}/data/*
       Events:
         Every2Hours:
           Type: ScheduleV2

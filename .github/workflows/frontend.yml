@@ -62,6 +62,7 @@ jobs:
           }
           bucket="s3://$(output SiteBucketName)"
           # Los assets llevan hash en el nombre: caché de un año. index.html siempre se revalida.
-          aws s3 sync dist "$bucket" --delete --exclude index.html --cache-control 'public, max-age=31536000, immutable'
+          # data/ la escribe el collector (ofertas públicas): el sync no debe borrarla.
+          aws s3 sync dist "$bucket" --delete --exclude index.html --exclude 'data/*' --cache-control 'public, max-age=31536000, immutable'
           aws s3 cp dist/index.html "$bucket/index.html" --cache-control 'no-cache'
           aws cloudfront create-invalidation --distribution-id "$(output SiteDistributionId)" --paths '/index.html' '/'
